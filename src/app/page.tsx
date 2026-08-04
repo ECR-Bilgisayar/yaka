@@ -1,69 +1,123 @@
-import Image from "next/image";
+import Link from "next/link";
 
-export default function Home() {
+import { prisma } from "@/lib/prisma";
+import { formatPrintSize } from "@/lib/measure";
+
+/**
+ * Ana sayfa iskeleti. Tasarım kimliği (renk, tipografi, panel/badge dili) burada
+ * uygulanıyor ama bölümler henüz asıl içerikleriyle dolu değil — ürün görselleri,
+ * referanslar ve fiyat tablosu Mustafa Bey'den gelen veriyle tamamlanacak.
+ */
+export default async function HomePage() {
+  const products = await prisma.product.findMany({
+    where: { isActive: true },
+    orderBy: { sortOrder: "asc" },
+    select: {
+      id: true,
+      slug: true,
+      name: true,
+      summary: true,
+      kind: true,
+      minQuantity: true,
+      printWidthMm: true,
+      printHeightMm: true,
+    },
+  });
+
+  const lanyards = products.filter((product) => product.kind === "LANYARD");
+  const cards = products.filter((product) => product.kind === "CARD");
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <>
+      <header className="border-line border-b">
+        <div className="shell flex h-16 items-center justify-between">
+          <Link href="/" className="font-display text-lg font-bold tracking-tight">
+            Yaka İpi
+          </Link>
+          <nav className="flex items-center gap-2">
+            <Link href="/giris" className="btn btn-ghost px-3 py-2 text-sm">
+              Giriş
+            </Link>
+            <Link href="/kayit" className="btn btn-primary px-3 py-2 text-sm">
+              Kayıt ol
+            </Link>
+          </nav>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+      </header>
+
+      <main className="flex-1">
+        <section className="shell py-16 lg:py-24">
+          <div className="max-w-2xl">
+            <span className="badge">50 adetten başlayan üretim</span>
+            <h1 className="mt-4 text-4xl leading-[1.1] font-bold lg:text-5xl">
+              Kendi tasarımınızla kurumsal yaka ipi üretimi
+            </h1>
+            <p className="text-ink-soft mt-4 text-lg">
+              Şablonu indirin, tasarımınızı yükleyin, baskı öncesi onayı verin. Üretip kapınıza
+              teslim edelim.
+            </p>
+            <div className="mt-7 flex flex-wrap gap-3">
+              <Link href="/kayit" className="btn btn-primary">
+                Tasarımını yükle
+              </Link>
+              <Link href="#urunler" className="btn btn-ghost">
+                Ürünleri incele
+              </Link>
+            </div>
+          </div>
+        </section>
+
+        <section id="urunler" className="shell pb-16">
+          <h2 className="text-2xl font-bold">Yaka ipleri</h2>
+          <div className="mt-5 grid gap-3 md:grid-cols-2">
+            {lanyards.map((product) => (
+              <article key={product.id} className="panel px-5 py-5">
+                <div className="flex items-start justify-between gap-3">
+                  <h3 className="text-lg font-semibold">{product.name}</h3>
+                  <span className="badge spec">
+                    {formatPrintSize(product.kind, product.printWidthMm)}
+                  </span>
+                </div>
+                <p className="text-ink-soft mt-2 text-sm">{product.summary}</p>
+                <p className="text-ink-muted spec mt-4 text-sm">min {product.minQuantity} adet</p>
+              </article>
+            ))}
+          </div>
+
+          <h2 className="mt-12 text-2xl font-bold">Kart baskısı</h2>
+          <div className="mt-5 grid gap-3 md:grid-cols-2">
+            {cards.map((product) => (
+              <article key={product.id} className="panel px-5 py-5">
+                <div className="flex items-start justify-between gap-3">
+                  <h3 className="text-lg font-semibold">{product.name}</h3>
+                  <span className="badge spec">
+                    {formatPrintSize(product.kind, product.printWidthMm, product.printHeightMm)}
+                  </span>
+                </div>
+                <p className="text-ink-soft mt-2 text-sm">{product.summary}</p>
+                <p className="text-ink-muted spec mt-4 text-sm">min {product.minQuantity} adet</p>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section className="bg-ink text-paper py-14">
+          <div className="shell max-w-3xl">
+            <h2 className="text-2xl font-bold">Kurumsal siparişler</h2>
+            <p className="text-paper/70 mt-3">
+              Havale/EFT ile ödeme, e-fatura ve cari çalışma imkânı. Yüksek adetli işleriniz için
+              teklif alın.
+            </p>
+          </div>
+        </section>
       </main>
-    </div>
+
+      <footer className="border-line border-t py-8">
+        <div className="shell text-ink-muted flex flex-wrap justify-between gap-3 text-sm">
+          <span>© {new Date().getFullYear()} Yaka İpi</span>
+          <span>Mesafeli satış sözleşmesi ve KVKK metinleri hazırlanıyor.</span>
+        </div>
+      </footer>
+    </>
   );
 }

@@ -1,0 +1,132 @@
+"use server";
+
+import { AuthError } from "next-auth";
+import { z } from "zod";
+
+import { prisma } from "@/lib/prisma";
+import { signIn, hashPassword } from "@/lib/auth";
+
+export type FormState = { error?: string; success?: string };
+
+/**
+ * signIn başarılı olduğunda Next.js bir yönlendirme hatası fırlatır.
+ * Bunu yutarsak kullanıcı giriş yapar ama sayfada kalır — yeniden fırlatmak şart.
+ */
+function isRedirectError(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "digest" in error &&
+    typeof (error as { digest?: unknown }).digest === "string" &&
+    (error as { digest: string }).digest.startsWith("NEXT_REDIRECT")
+  );
+}
+
+const loginSchema = z.object({
+  email: z.email("Geçerli bir e-posta girin."),
+  password: z.string().min(1, "Şifrenizi girin."),
+  redirectTo: z.string().optional(),
+});
+
+export async function loginAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const parsed = loginSchema.safeParse({
+    email: formData.get("email"),
+    password: formData.get("password"),
+    redirectTo: formData.get("redirectTo") || undefined,
+  });
+
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Bilgileri kontrol edin." };
+  }
+
+  try {
+    await signIn("credentials", {
+      email: parsed.data.email,
+      password: parsed.data.password,
+      redirectTo: parsed.data.redirectTo ?? "/hesabim",
+    });
+    return {};
+  } catch (error) {
+    if (isRedirectError(error)) throw error;
+    if (error instanceof AuthError) {
+      return { error: "E-posta veya şifre hatalı." };
+    }
+    throw error;
+  }
+}
+
+const registerSchema = z
+  .object({
+    name: z.string().min(2, "Ad soyad girin."),
+    email: z.email("Geçerli bir e-posta girin."),
+    phone: z.string().min(10, "Telefon numarası girin."),
+    password: z.string().min(8, "Şifre en az 8 karakter olmalı."),
+    passwordRepeat: z.string(),
+    accountType: z.enum(["INDIVIDUAL", "CORPORATE"]),
+    companyName: z.string().optional(),
+    taxOffice: z.string().optional(),
+    taxNumber: z.string().optional(),
+  })
+  .refine((data) => data.password === data.passwordRepeat, {
+    message: "Şifreler eşleşmiyor.",
+    path: ["passwordRepeat"],
+  })
+  .refine(
+    (data) =>
+      data.accountType !== "CORPORATE" ||
+      Boolean(data.companyName && data.taxOffice && data.taxNumber),
+    {
+      message: "Kurumsal hesap için firma ünvanı, vergi dairesi ve vergi numarası zorunlu.",
+      path: ["companyName"],
+    },
+  );
+
+export async function registerAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const parsed = registerSchema.safeParse(Object.fromEntries(formData));
+
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Bilgileri kontrol edin." };
+  }
+
+  const data = parsed.data;
+  const email = data.email.toLowerCase();
+
+  const existing = await prisma.user.findUnique({ where: { email }, select: { id: true } });
+  if (existing) {
+    return { error: "Bu e-posta ile zaten bir hesap var. Giriş yapmayı deneyin." };
+  }
+
+  await prisma.user.create({
+    data: {
+      email,
+      name: data.name,
+      phone: data.phone,
+      accountType: data.accountType,
+      passwordHash: await hashPassword(data.password),
+      ...(data.accountType === "CORPORATE"
+        ? {
+            company: {
+              create: {
+                companyName: data.companyName!,
+                taxOffice: data.taxOffice!,
+                taxNumber: data.taxNumber!,
+              },
+            },
+          }
+        : {}),
+    },
+  });
+
+  try {
+    await signIn("credentials", {
+      email,
+      password: data.password,
+      redirectTo: "/hesabim",
+    });
+    return {};
+  } catch (error) {
+    if (isRedirectError(error)) throw error;
+    // Hesap açıldı ama otomatik giriş olmadıysa kullanıcıyı giriş sayfasına yönlendir
+    return { success: "Hesabınız oluşturuldu. Giriş yapabilirsiniz." };
+  }
+}

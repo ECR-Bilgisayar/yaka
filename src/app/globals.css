@@ -1,26 +1,197 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/*
+ * Yaka İpi tasarım dili — "atölye hassasiyeti".
+ * Kırık beyaz kağıt zemini, koyu petrol metin, kiremit-turuncu eylem rengi.
+ * Gölge yok; ayrımlar 1 px bej-gri çizgiyle yapılır (teknik çizim hissi).
+ */
+@theme {
+  /* zemin */
+  --color-paper: #f7f5f1;
+  --color-paper-raised: #fffdfa;
+  --color-paper-sunken: #efece5;
+
+  /* metin & koyu yüzeyler */
+  --color-ink: #1a2e35;
+  --color-ink-soft: #40575f;
+  --color-ink-muted: #7c8d93;
+
+  /* eylem */
+  --color-flame-50: #fdf0eb;
+  --color-flame-100: #fbdccf;
+  --color-flame-500: #e8542f;
+  --color-flame-600: #cf4522;
+  --color-flame-700: #a8351a;
+
+  /* durum */
+  --color-sage-50: #eef5f3;
+  --color-sage-500: #3e7c6f;
+  --color-sage-600: #326358;
+
+  /* çizgi */
+  --color-line: #d8d2c7;
+  --color-line-soft: #e7e2d9;
+
+  /* uyarı */
+  --color-amber-line: #b8801f;
+
+  --font-display: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  --radius-card: 6px;
+
+  --spacing-shell: 1200px;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  body {
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-feature-settings: "cv11", "ss01";
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+
+  ::selection {
+    background-color: var(--color-flame-100);
+    color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-flame-500);
+    outline-offset: 2px;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer components {
+  /* Ölçü, adet, fiyat gibi sayısal veriler — hizalı rakam, teknik-spec estetiği */
+  .spec {
+    font-family: var(--font-display);
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum";
+  }
+
+  .shell {
+    width: 100%;
+    max-width: var(--spacing-shell);
+    margin-inline: auto;
+    padding-inline: 1.25rem;
+  }
+
+  /* Gölgesiz, 1 px çizgili kart — sitenin temel yüzeyi */
+  .panel {
+    background-color: var(--color-paper-raised);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-card);
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: var(--radius-card);
+    font-weight: 500;
+    font-size: 0.9375rem;
+    line-height: 1;
+    padding: 0.8125rem 1.25rem;
+    border: 1px solid transparent;
+    transition:
+      background-color 120ms ease,
+      border-color 120ms ease,
+      color 120ms ease;
+    cursor: pointer;
+  }
+
+  .btn-primary {
+    background-color: var(--color-flame-500);
+    color: #fff;
+  }
+  .btn-primary:hover {
+    background-color: var(--color-flame-600);
+  }
+
+  .btn-ink {
+    background-color: var(--color-ink);
+    color: var(--color-paper);
+  }
+  .btn-ink:hover {
+    background-color: #24404a;
+  }
+
+  .btn-ghost {
+    background-color: transparent;
+    border-color: var(--color-line);
+    color: var(--color-ink);
+  }
+  .btn-ghost:hover {
+    background-color: var(--color-paper-sunken);
+  }
+
+  .field-label {
+    display: block;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--color-ink-soft);
+    margin-bottom: 0.375rem;
+  }
+
+  .field {
+    width: 100%;
+    background-color: var(--color-paper-raised);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-card);
+    padding: 0.6875rem 0.875rem;
+    font-size: 0.9375rem;
+    color: var(--color-ink);
+  }
+  .field::placeholder {
+    color: var(--color-ink-muted);
+  }
+  .field:focus {
+    border-color: var(--color-flame-500);
+    outline: none;
+    box-shadow: 0 0 0 3px var(--color-flame-50);
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    border-radius: 999px;
+    border: 1px solid var(--color-line);
+    background-color: var(--color-paper-sunken);
+    padding: 0.1875rem 0.625rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--color-ink-soft);
+    white-space: nowrap;
+  }
+
+  /* Bir sonraki fiyat kademesine geçildiğinde birim fiyatta kısa turuncu flaş */
+  @keyframes tier-drop {
+    0% {
+      color: var(--color-flame-500);
+      transform: translateY(-2px);
+    }
+    100% {
+      color: inherit;
+      transform: translateY(0);
+    }
+  }
+  .tier-drop {
+    animation: tier-drop 420ms ease-out;
+  }
 }

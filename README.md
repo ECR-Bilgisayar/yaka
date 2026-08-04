@@ -1,36 +1,92 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Yaka İpi
 
-## Getting Started
+Kurumsal yaka ipi ve kart baskısı için online sipariş sitesi + yönetim paneli.
+Ürün, fiyat ve süreç kararları için [BRIEF.md](BRIEF.md).
 
-First, run the development server:
+## Yığın
+
+| Katman | Seçim |
+|---|---|
+| Uygulama | Next.js 16 (App Router) · React 19 · TypeScript |
+| Stil | Tailwind CSS 4 — tasarım tokenları `src/app/globals.css` |
+| Veritabanı | PostgreSQL 16 · Prisma 7 (`@prisma/adapter-pg`) |
+| Oturum | Auth.js v5 — credentials, JWT oturum, rol bazlı `src/proxy.ts` |
+| Dosya | S3 uyumlu (R2 / MinIO / S3), presigned upload |
+| Ödeme | Moka *(entegrasyon bekliyor — hesap bilgileri gelince)* |
+
+## Kurulum
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
+pnpm install
+cp .env.example .env    # DATABASE_URL ve AUTH_SECRET doldurun
+createdb yaka_ipi
+pnpm db:migrate
+pnpm db:seed            # ürünler, seçenekler, ayarlar + admin hesabı
 pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+`pnpm db:seed` çıktısında oluşturulan admin e-postası ve şifresi yazar.
+Sabitlemek için `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` kullanın.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Komutlar
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+pnpm dev          # geliştirme sunucusu
+pnpm build        # üretim derlemesi
+pnpm typecheck    # tsc --noEmit
+pnpm db:migrate   # şema değişikliği + migration
+pnpm db:studio    # Prisma Studio
+```
 
-## Learn More
+## Yapı
 
-To learn more about Next.js, take a look at the following resources:
+```
+src/
+  app/
+    (auth)/          giriş & kayıt
+    yonetim/         admin paneli
+      fiyatlar/      adet kademeleri + seçenek fiyat farkları
+      siparisler/    liste, detay, durum akışı
+      ayarlar/       KDV, kargo, üretim süresi, şirket bilgileri
+    hesabim/         müşteri paneli
+  lib/
+    pricing.ts       fiyat motoru (kademe + seçenek farkı + indirim)
+    money.ts         kuruş tabanlı para hesabı
+    order-status.ts  durum etiketleri ve izinli geçişler
+    storage.ts       presigned upload
+prisma/schema.prisma
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Fiyatlandırma nasıl çalışıyor
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Kodda sabit fiyat yok. Birim fiyat iki kaynaktan gelir:
 
-## Deploy on Vercel
+1. **`PriceTier`** — ürün + adet kademesi başına birim fiyat (50-100, 101-250, …)
+2. **`OptionValue`** — seçenek başına adet başına fark (`unitPriceDelta`) ve
+   sipariş başına sabit kalıp bedeli (`setupFee`)
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Tek/çift kanca ve tek/çift yüz baskı birer seçenek olduğu için farkları da
+panelden girilir. Tutarı girilmemiş kademe otomatik olarak "teklife yönlendir"
+işaretli kalır; site fiyat uydurmaz, müşteriyi teklif formuna gönderir.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Sipariş akışı
+
+```
+AWAITING_PAYMENT → PAYMENT_RECEIVED → PROOF_PENDING → PROOF_SENT
+   → (REVISION_REQUESTED ⇄ PROOF_SENT) → PROOF_APPROVED
+   → IN_PRODUCTION → SHIPPED → DELIVERED
+```
+
+`ON_HOLD` ve `CANCELLED` akışın dışındadır. İzinli geçişler
+`src/lib/order-status.ts` içindeki `NEXT_STATUSES` ile sınırlıdır; her geçiş
+`OrderEvent` olarak kaydedilir ve müşteri paneline yansır (`isPublic`).
+
+## Sıradaki işler
+
+- [ ] Ürün konfigüratörü (dosya yükleme + canlı önizleme)
+- [ ] Sepet ve ödeme akışı
+- [ ] Moka entegrasyonu
+- [ ] Havale bildirimi ekranı
+- [ ] Baskı öncesi onay (proof) gönderme/onaylama arayüzü
+- [ ] Ana sayfa içeriği: gerçek üretim görselleri, şablon indirmeleri, SSS
+- [ ] Mesafeli satış sözleşmesi & KVKK metinleri

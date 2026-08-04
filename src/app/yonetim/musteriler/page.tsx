@@ -1,0 +1,86 @@
+import { prisma } from "@/lib/prisma";
+
+export const metadata = { title: "Müşteriler" };
+
+export default async function CustomersPage() {
+  const customers = await prisma.user.findMany({
+    where: { role: "CUSTOMER" },
+    orderBy: { createdAt: "desc" },
+    take: 200,
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      phone: true,
+      accountType: true,
+      isTrusted: true,
+      discountRate: true,
+      createdAt: true,
+      company: { select: { companyName: true, taxNumber: true } },
+      _count: { select: { orders: true } },
+    },
+  });
+
+  return (
+    <div className="space-y-6">
+      <header>
+        <h1 className="text-2xl font-bold">Müşteriler</h1>
+        <p className="text-ink-muted mt-1 text-sm">
+          Cari çalışılan hesaplar havale ile ödeyebilir ve kendilerine özel indirim tanımlanabilir.
+        </p>
+      </header>
+
+      <section className="panel overflow-hidden">
+        {customers.length === 0 ? (
+          <p className="text-ink-muted px-4 py-12 text-center text-sm">Henüz kayıtlı müşteri yok.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[720px] text-sm">
+              <thead className="text-ink-muted border-line border-b text-left text-xs uppercase">
+                <tr>
+                  <th className="px-4 py-2.5 font-medium">Firma / Ad</th>
+                  <th className="px-4 py-2.5 font-medium">İletişim</th>
+                  <th className="px-4 py-2.5 font-medium">Tip</th>
+                  <th className="px-4 py-2.5 text-right font-medium">Sipariş</th>
+                  <th className="px-4 py-2.5 text-right font-medium">İndirim</th>
+                  <th className="px-4 py-2.5 text-right font-medium">Kayıt</th>
+                </tr>
+              </thead>
+              <tbody>
+                {customers.map((customer) => (
+                  <tr key={customer.id} className="border-line-soft border-b last:border-0">
+                    <td className="px-4 py-3">
+                      <p className="font-medium">{customer.company?.companyName ?? customer.name}</p>
+                      {customer.company && (
+                        <p className="text-ink-muted spec text-xs">
+                          VKN {customer.company.taxNumber}
+                        </p>
+                      )}
+                    </td>
+                    <td className="text-ink-soft px-4 py-3">
+                      <p className="truncate">{customer.email}</p>
+                      {customer.phone && <p className="spec text-xs">{customer.phone}</p>}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className="badge">
+                        {customer.accountType === "CORPORATE" ? "Kurumsal" : "Bireysel"}
+                      </span>
+                      {customer.isTrusted && <span className="badge ml-1">cari</span>}
+                    </td>
+                    <td className="spec px-4 py-3 text-right">{customer._count.orders}</td>
+                    <td className="spec px-4 py-3 text-right">
+                      {customer.discountRate ? `%${Number(customer.discountRate)}` : "—"}
+                    </td>
+                    <td className="text-ink-muted spec px-4 py-3 text-right text-xs">
+                      {customer.createdAt.toLocaleDateString("tr-TR")}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

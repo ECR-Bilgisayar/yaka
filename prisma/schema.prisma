@@ -1,0 +1,627 @@
+// Yaka İpi — veri modeli
+// Fiyat ve varyant detayları Mustafa Bey'den gelmediği için ürün seçenekleri
+// sabit kolonlar yerine esnek Option/OptionValue yapısıyla modellendi.
+// Böylece genişlik, aksesuar, baskı yüzü gibi kalemler admin panelinden eklenebilir.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+// Prisma 7'de bağlantı adresi şemada değil, prisma.config.ts + client adapter'ında tanımlanır
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------- kullanıcılar
+
+enum UserRole {
+  CUSTOMER
+  ADMIN
+}
+
+enum AccountType {
+  INDIVIDUAL // bireysel
+  CORPORATE // kurumsal
+}
+
+model User {
+  id            String      @id @default(cuid())
+  email         String      @unique
+  emailVerified DateTime?
+  passwordHash  String?
+  name          String
+  phone         String?
+  role          UserRole    @default(CUSTOMER)
+  accountType   AccountType @default(CORPORATE)
+  image         String?
+
+  /// Cari çalışılan müşteriler: havale/vadeli ödeme ve özel fiyat için işaretlenir
+  isTrusted    Boolean  @default(false)
+  /// Kademe fiyatın üstüne uygulanan müşteriye özel indirim yüzdesi
+  discountRate Decimal? @db.Decimal(5, 2)
+
+  company   CompanyProfile?
+  addresses Address[]
+  orders    Order[]
+  cart      Cart?
+  uploads   Upload[]
+  accounts  Account[]
+  sessions  Session[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([role])
+}
+
+model CompanyProfile {
+  id     String @id @default(cuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  companyName String
+  taxOffice   String // vergi dairesi
+  taxNumber   String // vergi / TC kimlik no
+  /// e-Fatura mükellefi ise fatura gönderim etiketi
+  eInvoiceTag String?
+  isEInvoice  Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+enum AddressKind {
+  BILLING
+  SHIPPING
+}
+
+model Address {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  kind      AddressKind
+  title     String // "Merkez Ofis", "Depo"
+  recipient String
+  phone     String
+  city      String
+  district  String
+  line      String      @db.Text
+  postCode  String?
+  isDefault Boolean     @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, kind])
+}
+
+// ------------------------------------------------------------ auth.js modelleri
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// -------------------------------------------------------------------- ürünler
+
+enum ProductKind {
+  LANYARD // yaka ipi
+  CARD // kart baskısı
+  SERVICE // tasarım hizmeti, numune vb.
+}
+
+enum HookType {
+  SINGLE // tek kanca — baskı alanı 90 mm
+  DOUBLE // çift kanca — baskı alanı 92 mm
+}
+
+model Product {
+  id          String      @id @default(cuid())
+  slug        String      @unique
+  kind        ProductKind
+  name        String
+  summary     String?     @db.Text
+  description String?     @db.Text
+
+  hookType HookType?
+
+  /// Baskı ölçüleri — her zaman milimetre saklanır, gösterim birimi ürüne göre
+  /// değişir (bkz. src/lib/measure.ts).
+  /// Yaka ipi: boy (tek kanca 900 mm = 90 cm, çift kanca 920 mm = 92 cm).
+  /// Genişlik yaka ipinde ayrı bir seçenektir (10–25 mm), burada tutulmaz.
+  /// Kart: PVC 90 × 130 mm, ofset 100 × 140 mm.
+  printWidthMm  Decimal? @db.Decimal(6, 2)
+  printHeightMm Decimal? @db.Decimal(6, 2)
+
+  /// Minimum sipariş adedi (varsayılan 50)
+  minQuantity  Int     @default(50)
+  quantityStep Int     @default(50)
+  isActive     Boolean @default(true)
+  sortOrder    Int     @default(0)
+
+  images     ProductImage[]
+  options    ProductOption[]
+  priceTiers PriceTier[]
+  cartItems  CartItem[]
+  orderItems OrderItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([kind, isActive])
+}
+
+model ProductImage {
+  id        String  @id @default(cuid())
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  url       String
+  alt       String?
+  sortOrder Int     @default(0)
+}
+
+/// Adet kademesine göre birim fiyat. Kademe sınırları ve tutarlar admin panelinden
+/// yönetilir; ilk veriler Mustafa Bey'in fiyat listesi gelince doldurulacak.
+model PriceTier {
+  id        String  @id @default(cuid())
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  minQuantity Int
+  maxQuantity Int? // null = üst sınırsız
+  unitPrice   Decimal @db.Decimal(10, 2)
+
+  /// Bu kademede sitede fiyat göstermek yerine teklif formuna yönlendir
+  requiresQuote Boolean @default(false)
+
+  @@unique([productId, minQuantity])
+  @@index([productId])
+}
+
+enum OptionInputType {
+  SELECT // tek seçim (genişlik, kanca tipi)
+  MULTI // çoklu seçim (aksesuarlar)
+  BOOLEAN // evet/hayır (çift yüz baskı)
+}
+
+/// Genişlik, baskı tekniği, aksesuar gibi seçenek grupları
+model Option {
+  id        String          @id @default(cuid())
+  code      String          @unique // "width", "hook", "accessory", "print_side"
+  label     String
+  inputType OptionInputType @default(SELECT)
+  helpText  String?         @db.Text
+  sortOrder Int             @default(0)
+
+  values   OptionValue[]
+  products ProductOption[]
+}
+
+model OptionValue {
+  id       String @id @default(cuid())
+  optionId String
+  option   Option @relation(fields: [optionId], references: [id], onDelete: Cascade)
+
+  code  String // "15mm", "carabiner", "double_sided"
+  label String
+
+  /// Adet başına fiyat farkı (₺)
+  unitPriceDelta Decimal @default(0) @db.Decimal(10, 2)
+  /// Sipariş başına sabit ek ücret — kalıp/kurulum bedeli gibi
+  setupFee       Decimal @default(0) @db.Decimal(10, 2)
+
+  isDefault Boolean @default(false)
+  isActive  Boolean @default(true)
+  sortOrder Int     @default(0)
+
+  @@unique([optionId, code])
+}
+
+model ProductOption {
+  id        String  @id @default(cuid())
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  optionId  String
+  option    Option  @relation(fields: [optionId], references: [id], onDelete: Cascade)
+
+  isRequired Boolean @default(true)
+  sortOrder  Int     @default(0)
+
+  @@unique([productId, optionId])
+}
+
+// ------------------------------------------------------------- yüklenen dosyalar
+
+enum UploadKind {
+  DESIGN // müşteri tasarım dosyası
+  PROOF // bizim gönderdiğimiz baskı öncesi onay görseli
+  RECEIPT // havale dekontu
+  TEMPLATE // indirilebilir şablon
+  SAMPLE // örnek tasarım
+  OTHER
+}
+
+model Upload {
+  id           String     @id @default(cuid())
+  kind         UploadKind @default(DESIGN)
+  storageKey   String     @unique // S3/R2 anahtarı
+  url          String
+  originalName String
+  mimeType     String
+  sizeBytes    Int
+
+  // tasarım dosyaları için ön kontrol sonuçları
+  widthPx  Int?
+  heightPx Int?
+  dpi      Int?
+  /// Ölçü/çözünürlük kontrolünden geçti mi — geçmediyse konfigüratörde uyarı çıkar
+  isValid  Boolean?
+  notes    String?  @db.Text
+
+  uploadedById String?
+  uploadedBy   User?   @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+
+  cartItems  CartItem[]
+  orderItems OrderItem[]
+  proofs     Proof[]
+
+  createdAt DateTime @default(now())
+
+  @@index([uploadedById, kind])
+}
+
+// ----------------------------------------------------------------------- sepet
+
+model Cart {
+  id     String @id @default(cuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  items CartItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model CartItem {
+  id     String @id @default(cuid())
+  cartId String
+  cart   Cart   @relation(fields: [cartId], references: [id], onDelete: Cascade)
+
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+
+  quantity Int
+
+  /// Seçilen opsiyonların anlık kopyası: [{ optionCode, valueCode, label, unitPriceDelta }]
+  selectedOptions Json @default("[]")
+
+  designUploadId String?
+  designUpload   Upload? @relation(fields: [designUploadId], references: [id], onDelete: SetNull)
+
+  /// Kart baskısı isteniyorsa ölçü/adet bilgisi
+  cardConfig Json?
+
+  customerNote String? @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([cartId])
+}
+
+// -------------------------------------------------------------------- sipariş
+
+enum OrderStatus {
+  DRAFT
+  AWAITING_PAYMENT // ödeme bekleniyor (Moka veya havale)
+  PAYMENT_RECEIVED // ödeme alındı
+  PROOF_PENDING // baskı öncesi onay görseli hazırlanıyor
+  PROOF_SENT // onay görseli müşteriye gönderildi
+  REVISION_REQUESTED // müşteri revizyon istedi
+  PROOF_APPROVED // müşteri onayladı
+  IN_PRODUCTION // üretimde
+  SHIPPED // kargoda
+  DELIVERED // teslim edildi
+  ON_HOLD // beklemede (eksik dosya, iletişim kurulamadı)
+  CANCELLED
+}
+
+enum PaymentMethod {
+  MOKA // kredi kartı — Moka
+  BANK_TRANSFER // havale / EFT
+}
+
+enum PaymentStatus {
+  PENDING
+  AUTHORIZED
+  PAID
+  FAILED
+  REFUNDED
+  PARTIALLY_REFUNDED
+}
+
+model Order {
+  id          String @id @default(cuid())
+  orderNumber String @unique // YI-2026-0001
+
+  userId String?
+  user   User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  status        OrderStatus   @default(DRAFT)
+  paymentMethod PaymentMethod @default(MOKA)
+  paymentStatus PaymentStatus @default(PENDING)
+
+  // tutarlar — KDV hariç tutulur, taxAmount ayrı hesaplanır
+  subtotal     Decimal @default(0) @db.Decimal(12, 2)
+  discountTotal Decimal @default(0) @db.Decimal(12, 2)
+  shippingCost Decimal @default(0) @db.Decimal(12, 2)
+  taxRate      Decimal @default(20) @db.Decimal(5, 2)
+  taxAmount    Decimal @default(0) @db.Decimal(12, 2)
+  grandTotal   Decimal @default(0) @db.Decimal(12, 2)
+  currency     String  @default("TRY")
+
+  /// Fatura ve teslimat adresleri sipariş anındaki haliyle dondurulur
+  billingSnapshot  Json?
+  shippingSnapshot Json?
+
+  /// Üye olmadan sipariş / teklif dönüşümü için iletişim bilgisi
+  contactName  String?
+  contactEmail String?
+  contactPhone String?
+
+  customerNote String? @db.Text
+  adminNote    String? @db.Text
+
+  /// Söz verilen teslim tarihi — üretim süresi netleşince otomatik hesaplanır
+  promisedAt DateTime?
+  paidAt     DateTime?
+  deliveredAt DateTime?
+
+  items        OrderItem[]
+  events       OrderEvent[]
+  payments     Payment[]
+  proofs       Proof[]
+  shipments    Shipment[]
+  transferNote BankTransferNotice[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model OrderItem {
+  id      String @id @default(cuid())
+  orderId String
+  order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+
+  /// Ürün adı ve baskı ölçüsü sipariş anında dondurulur
+  productName   String
+  printWidthMm  Decimal? @db.Decimal(6, 2)
+  printHeightMm Decimal? @db.Decimal(6, 2)
+
+  quantity        Int
+  unitPrice       Decimal @db.Decimal(10, 2)
+  setupFee        Decimal @default(0) @db.Decimal(10, 2)
+  lineTotal       Decimal @db.Decimal(12, 2)
+  selectedOptions Json    @default("[]")
+  cardConfig      Json?
+
+  designUploadId String?
+  designUpload   Upload? @relation(fields: [designUploadId], references: [id], onDelete: SetNull)
+
+  proofs Proof[]
+
+  @@index([orderId])
+}
+
+/// Sipariş durum geçmişi — admin panelindeki zaman çizgisi bunu okur
+model OrderEvent {
+  id      String @id @default(cuid())
+  orderId String
+  order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  status  OrderStatus
+  note    String?     @db.Text
+  /// Müşteri panelinde görünsün mü
+  isPublic Boolean    @default(true)
+  actorId String?
+
+  createdAt DateTime @default(now())
+
+  @@index([orderId, createdAt])
+}
+
+enum ProofStatus {
+  SENT
+  APPROVED
+  REVISION_REQUESTED
+  EXPIRED
+}
+
+/// Baskı öncesi dijital onay (mockup) döngüsü
+model Proof {
+  id      String @id @default(cuid())
+  orderId String
+  order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  orderItemId String?
+  orderItem   OrderItem? @relation(fields: [orderItemId], references: [id], onDelete: SetNull)
+
+  uploadId String
+  upload   Upload @relation(fields: [uploadId], references: [id])
+
+  version      Int         @default(1)
+  status       ProofStatus @default(SENT)
+  adminNote    String?     @db.Text
+  customerNote String?     @db.Text
+
+  sentAt      DateTime  @default(now())
+  respondedAt DateTime?
+  /// Onay gelmezse sürecin bekleyeceği son tarih
+  expiresAt   DateTime?
+
+  @@index([orderId, version])
+}
+
+model Payment {
+  id      String @id @default(cuid())
+  orderId String
+  order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  method     PaymentMethod
+  status     PaymentStatus @default(PENDING)
+  amount     Decimal       @db.Decimal(12, 2)
+  currency   String        @default("TRY")
+  installment Int          @default(1)
+
+  /// Moka tarafındaki referanslar
+  providerRef     String?
+  providerTxnId   String?
+  providerRawInit Json?
+  providerRawCallback Json?
+
+  failureReason String?   @db.Text
+  paidAt        DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([orderId])
+  @@index([providerRef])
+}
+
+enum TransferStatus {
+  DECLARED // müşteri bildirdi
+  CONFIRMED // muhasebe onayladı
+  REJECTED
+}
+
+/// Havale/EFT bildirimi — kurumsal müşteri akışı
+model BankTransferNotice {
+  id      String @id @default(cuid())
+  orderId String
+  order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  senderName   String
+  bankName     String
+  amount       Decimal        @db.Decimal(12, 2)
+  transferDate DateTime
+  receiptUrl   String?
+  status       TransferStatus @default(DECLARED)
+  adminNote    String?        @db.Text
+
+  createdAt DateTime @default(now())
+
+  @@index([orderId])
+}
+
+model Shipment {
+  id      String @id @default(cuid())
+  orderId String
+  order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  carrier        String
+  trackingNumber String?
+  trackingUrl    String?
+  shippedAt      DateTime?
+  deliveredAt    DateTime?
+  note           String?   @db.Text
+
+  createdAt DateTime @default(now())
+
+  @@index([orderId])
+}
+
+// ------------------------------------------------------- teklif & site içeriği
+
+enum QuoteStatus {
+  NEW
+  CONTACTED
+  QUOTED
+  WON
+  LOST
+}
+
+/// Yüksek adet / özel iş için teklif formu
+model QuoteRequest {
+  id String @id @default(cuid())
+
+  name        String
+  companyName String?
+  email       String
+  phone       String
+  quantity    Int?
+  message     String? @db.Text
+
+  status    QuoteStatus @default(NEW)
+  adminNote String?     @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, createdAt])
+}
+
+/// Ana sayfada indirilebilir şablon ve örnek tasarım dosyaları
+model DownloadableFile {
+  id          String     @id @default(cuid())
+  kind        UploadKind @default(TEMPLATE)
+  title       String
+  description String?    @db.Text
+  fileUrl     String
+  fileFormat  String // "AI", "PDF", "PSD"
+  sizeLabel   String? // "90 × 900 mm"
+  previewUrl  String?
+  sortOrder   Int        @default(0)
+  isActive    Boolean    @default(true)
+
+  createdAt DateTime @default(now())
+}
+
+/// Admin panelinden yönetilen site ayarları (KDV oranı, kargo kuralı, üretim süresi…)
+model Setting {
+  key       String   @id
+  value     Json
+  label     String?
+  updatedAt DateTime @updatedAt
+}
