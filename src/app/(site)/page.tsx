@@ -259,7 +259,7 @@ export default async function HomePage() {
             <div>
               <p className="eyebrow text-paper/40">Kurumsal</p>
               <h2 className="display-lg mt-6 max-w-xl">
-                Muhasebenizin <span className="accent-word">sevdiği</span> tedarikçi.
+                Kurumsal alımda beklediğiniz <span className="accent-word">düzen</span>.
               </h2>
               <p className="mt-6 max-w-lg text-lg leading-relaxed text-paper/70">
                 Havale/EFT ile ödeme, e-fatura, cari çalışma ve yüksek adetlerde size özel fiyat.

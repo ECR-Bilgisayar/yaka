@@ -1,7 +1,7 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { requireAdmin } from "@/lib/auth";
+import { Brand } from "@/components/brand";
 import { AdminNav } from "./_components/admin-nav";
 
 export const metadata = {
@@ -16,10 +16,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     <div className="flex min-h-screen flex-col lg:flex-row">
       <aside className="border-line bg-ink text-paper shrink-0 border-b lg:min-h-screen lg:w-64 lg:border-b-0 lg:border-r">
         <div className="flex items-center justify-between px-5 py-5 lg:block">
-          <Link href="/" className="font-display block text-lg font-bold tracking-tight">
-            Yaka İpi
-          </Link>
-          <p className="text-paper/50 mt-0.5 text-xs">Yönetim Paneli</p>
+          <Brand height={28} onDark />
+          <p className="text-paper/50 mt-1.5 text-xs">Yönetim Paneli</p>
         </div>
         <AdminNav />
         <div className="border-paper/10 mt-auto hidden border-t px-5 py-4 lg:block">

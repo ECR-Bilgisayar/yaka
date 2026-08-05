@@ -1,22 +1,36 @@
 "use client";
 
-import { Suspense, useMemo, useRef } from "react";
+import { Suspense, useEffect, useMemo, useRef } from "react";
 import { Canvas, useFrame, useLoader } from "@react-three/fiber";
 import * as THREE from "three";
 
+import {
+  createCardTexture,
+  createStrapTexture,
+  drawCard,
+  drawStrap,
+  redraw,
+} from "./textures";
+
 /**
- * Hero'daki 3B yaka ipi.
+ * Yaka ipi 3B modeli.
  *
  * Hazır bir model dosyası yüklemek yerine geometri kodla üretiliyor: şerit,
- * eğri boyunca Frenet çerçeveleriyle örülüyor, kanca da tüp geometrisiyle
- * çiziliyor. Böylece ip genişliği, baskı deseni ve kanca biçimi ürün
- * verisinden sürülebiliyor — statik bir görselin yapamayacağı şey.
+ * eğri boyunca Frenet çerçeveleriyle örülüyor; alttaki yaka kartı ince bir
+ * kutu. Böylece ip genişliği, baskı deseni ve müşterinin yüklediği tasarım
+ * doğrudan modele bağlanabiliyor — statik bir görselin yapamayacağı şey.
  */
 
 const RIBBON_SEGMENTS = 260;
 
-/** Kanca alt kenardan taşmasın diye model biraz yukarıda durur */
-const BASE_Y = 0.35;
+/** Kart aşağıda olduğu için model bütünü yukarı kaydırılıp ortalanıyor */
+const BASE_Y = 0.85;
+
+const RING_Y = -2.02;
+const CARD_TOP = -2.3;
+/** Gerçek yaka kartı oranı (100 × 140 mm) */
+const CARD_W = 1;
+const CARD_H = 1.4;
 
 /** İpin havada asılı duruşunu veren eğri; iki uç aşağıda halkada birleşir. */
 function useLanyardCurve() {
@@ -81,54 +95,40 @@ function useRibbonGeometry(curve: THREE.CatmullRomCurve3, width: number) {
 }
 
 /**
- * Tasarım yüklenmediğinde ipin üzerinde görünen varsayılan baskı.
- * Kumaşa basılmış marka şeridi hissi için canvas'ta üretiliyor.
+ * Marka dokularını kurar ve public/logo.png yüklenirse yeniden çizer.
+ * Logo yoksa dokular yazıyla çizili kalır; model yine eksiksiz görünür.
  */
-function useDefaultPrint() {
-  return useMemo(() => {
-    const canvas = document.createElement("canvas");
-    canvas.width = 1024;
-    canvas.height = 128;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return null;
+function useBrandTextures() {
+  const strap = useMemo(() => createStrapTexture(), []);
+  const card = useMemo(() => createCardTexture(), []);
 
-    ctx.fillStyle = "#1a2e35";
-    ctx.fillRect(0, 0, 1024, 128);
+  useEffect(() => {
+    const image = new Image();
+    image.onload = () => {
+      redraw(strap, drawStrap, image);
+      redraw(card, drawCard, image);
+    };
+    // Logo henüz eklenmemişse sessizce yazılı sürümde kalıyoruz
+    image.onerror = () => {};
+    image.src = "/logo.png";
 
-    ctx.fillStyle = "#e8542f";
-    ctx.fillRect(0, 0, 1024, 8);
-    ctx.fillRect(0, 120, 1024, 8);
+    return () => {
+      image.onload = null;
+      image.onerror = null;
+    };
+  }, [strap, card]);
 
-    ctx.fillStyle = "#f7f5f1";
-    ctx.font = "600 46px ui-sans-serif, system-ui, sans-serif";
-    ctx.textBaseline = "middle";
-    ctx.fillText("YAKA İPİ", 60, 66);
+  useEffect(() => {
+    return () => {
+      strap.dispose();
+      card.dispose();
+    };
+  }, [strap, card]);
 
-    ctx.fillStyle = "#e8542f";
-    ctx.beginPath();
-    ctx.arc(430, 64, 11, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = "#7c8d93";
-    ctx.font = "500 26px ui-monospace, monospace";
-    ctx.fillText("KURUMSAL BASKI", 480, 66);
-
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.wrapS = THREE.RepeatWrapping;
-    texture.wrapT = THREE.ClampToEdgeWrapping;
-    texture.repeat.set(6, 1);
-    texture.anisotropy = 8;
-    return texture;
-  }, []);
+  return { strap, card };
 }
 
-function RibbonMesh({
-  width,
-  map,
-}: {
-  width: number;
-  map: THREE.Texture | null;
-}) {
+function RibbonMesh({ width, map }: { width: number; map: THREE.Texture | null }) {
   const curve = useLanyardCurve();
   const geometry = useRibbonGeometry(curve, width);
 
@@ -142,11 +142,6 @@ function RibbonMesh({
       />
     </mesh>
   );
-}
-
-/** Varsayılan marka baskısıyla — dosya yüklemesi yok, askıya alınmaz */
-function DefaultRibbon({ width }: { width: number }) {
-  return <RibbonMesh width={width} map={useDefaultPrint()} />;
 }
 
 /**
@@ -168,37 +163,43 @@ function TexturedRibbon({ width, textureUrl }: { width: number; textureUrl: stri
   return <RibbonMesh width={width} map={map} />;
 }
 
-function Hardware() {
-  const hookGeometry = useMemo(() => {
-    const curve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, -2.2, 0),
-      new THREE.Vector3(0, -2.52, 0),
-      new THREE.Vector3(0.03, -2.78, 0),
-      new THREE.Vector3(0.16, -2.93, 0),
-      new THREE.Vector3(0.3, -2.82, 0),
-      new THREE.Vector3(0.31, -2.63, 0),
-    ]);
-    return new THREE.TubeGeometry(curve, 64, 0.048, 12, false);
-  }, []);
-
+/** İki ucun birleştiği metal halka ve karta giden bağlantı */
+function Ring() {
   return (
     <group>
-      {/* İki ucun birleştiği halka */}
-      <mesh position={[0, -2.02, 0]} rotation={[Math.PI / 2, 0, 0]}>
-        <torusGeometry args={[0.14, 0.036, 16, 48]} />
+      <mesh position={[0, RING_Y, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.14, 0.034, 16, 48]} />
         <meshStandardMaterial color="#cdd3d6" metalness={1} roughness={0.22} />
       </mesh>
 
-      <mesh geometry={hookGeometry}>
-        <meshStandardMaterial color="#c4cacd" metalness={1} roughness={0.26} />
+      <mesh position={[0, (RING_Y - 0.12 + CARD_TOP) / 2, 0]}>
+        <boxGeometry args={[0.075, Math.abs(RING_Y - 0.12 - CARD_TOP), 0.02]} />
+        <meshStandardMaterial color="#dfe3e5" metalness={0.6} roughness={0.35} />
       </mesh>
     </group>
+  );
+}
+
+/** Yaka kartı — üstte logo, ortada fotoğraf alanı, altında ad soyad şablonu */
+function BadgeCard({ map }: { map: THREE.Texture }) {
+  return (
+    <mesh position={[0, CARD_TOP - CARD_H / 2, 0]}>
+      <boxGeometry args={[CARD_W, CARD_H, 0.018]} />
+      {/* Kutu yüzleri: 0:+x 1:-x 2:+y 3:-y 4:ön 5:arka */}
+      <meshStandardMaterial attach="material-0" color="#e9ebec" roughness={0.5} />
+      <meshStandardMaterial attach="material-1" color="#e9ebec" roughness={0.5} />
+      <meshStandardMaterial attach="material-2" color="#e9ebec" roughness={0.5} />
+      <meshStandardMaterial attach="material-3" color="#e9ebec" roughness={0.5} />
+      <meshStandardMaterial attach="material-4" map={map} roughness={0.42} />
+      <meshStandardMaterial attach="material-5" color="#f2f3f3" roughness={0.5} />
+    </mesh>
   );
 }
 
 function Rig({ width, textureUrl }: { width: number; textureUrl?: string }) {
   const group = useRef<THREE.Group>(null);
   const pointer = useRef({ x: 0, y: 0 });
+  const { strap, card } = useBrandTextures();
 
   useFrame((state, delta) => {
     if (!group.current) return;
@@ -217,15 +218,16 @@ function Rig({ width, textureUrl }: { width: number; textureUrl?: string }) {
   });
 
   return (
-    <group ref={group} scale={0.72} position={[0, BASE_Y, 0]}>
+    <group ref={group} scale={0.6} position={[0, BASE_Y, 0]}>
       {textureUrl ? (
-        <Suspense fallback={<DefaultRibbon width={width} />}>
+        <Suspense fallback={<RibbonMesh width={width} map={strap} />}>
           <TexturedRibbon width={width} textureUrl={textureUrl} />
         </Suspense>
       ) : (
-        <DefaultRibbon width={width} />
+        <RibbonMesh width={width} map={strap} />
       )}
-      <Hardware />
+      <Ring />
+      <BadgeCard map={card} />
     </group>
   );
 }
@@ -255,13 +257,13 @@ export default function LanyardScene({
       frameloop={active ? "always" : "never"}
       dpr={[1, 2]}
       gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
-      camera={{ position: [0, 0.1, 6.4], fov: 34 }}
+      camera={{ position: [0, 0.1, 7.4], fov: 32 }}
     >
       {/* HDR dosyası çekmek yerine üç noktalı ışık: dış bağımlılık yok */}
-      <ambientLight intensity={0.9} />
-      <directionalLight position={[4, 6, 5]} intensity={2.4} color="#fff6ec" />
-      <directionalLight position={[-5, 1, 2]} intensity={0.7} color="#cfe0e6" />
-      <pointLight position={[0, -2, -4]} intensity={18} color="#e8542f" distance={12} />
+      <ambientLight intensity={1} />
+      <directionalLight position={[4, 6, 5]} intensity={2.3} color="#fff6ec" />
+      <directionalLight position={[-5, 1, 2]} intensity={0.75} color="#cfe0e6" />
+      <pointLight position={[0, -2, -4]} intensity={16} color="#e8542f" distance={12} />
 
       <Rig width={width} textureUrl={textureUrl} />
     </Canvas>

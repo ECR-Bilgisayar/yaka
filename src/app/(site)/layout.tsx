@@ -3,6 +3,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { loadSettings, readText } from "@/lib/settings";
+import { Brand, BRAND_NAME } from "@/components/brand";
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
   const [user, pages, settings] = await Promise.all([
@@ -22,9 +23,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
     <>
       <header className="border-line bg-paper/90 sticky top-0 z-30 border-b backdrop-blur">
         <div className="shell flex h-16 items-center justify-between gap-4">
-          <Link href="/" className="font-display text-lg font-bold tracking-tight">
-            Yaka İpi
-          </Link>
+          <Brand height={34} />
 
           <nav className="flex items-center gap-2">
             {user ? (
@@ -57,8 +56,8 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       <footer className="border-line mt-16 border-t py-10">
         <div className="shell flex flex-wrap justify-between gap-8">
           <div>
-            <p className="font-display font-bold">Yaka İpi</p>
-            <p className="text-ink-muted mt-1 text-sm">
+            <Brand href={null} height={30} />
+            <p className="text-ink-muted mt-2 text-sm">
               {legalName ?? "Kurumsal yaka ipi ve kart baskısı"}
             </p>
             {whatsapp && (
@@ -90,7 +89,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
         </div>
 
         <div className="shell text-ink-muted mt-8 text-sm">
-          © {new Date().getFullYear()} Yaka İpi
+          © {new Date().getFullYear()} {legalName ?? BRAND_NAME}
         </div>
       </footer>
     </>

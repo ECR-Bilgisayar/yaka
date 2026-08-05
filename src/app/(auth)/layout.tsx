@@ -1,13 +1,11 @@
-import Link from "next/link";
+import { Brand } from "@/components/brand";
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col">
       <header className="border-line border-b">
         <div className="shell flex h-16 items-center">
-          <Link href="/" className="font-display text-lg font-bold tracking-tight">
-            Yaka İpi
-          </Link>
+          <Brand height={34} />
         </div>
       </header>
 

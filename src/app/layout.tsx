@@ -30,8 +30,8 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "Yaka İpi — Kurumsal Yaka İpi ve Kart Baskısı",
-    template: "%s · Yaka İpi",
+    default: "ECR Etkinlik Bilgisayar — Kurumsal Yaka İpi ve Kart Baskısı",
+    template: "%s · ECR Etkinlik Bilgisayar",
   },
   description:
     "Kendi tasarımınızla 50 adetten başlayan kurumsal yaka ipi, PVC ve ofset kart üretimi. Şablonu indirin, tasarımınızı yükleyin, onaylayın; biz üretip teslim edelim.",
