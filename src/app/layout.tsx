@@ -1,15 +1,29 @@
 import type { Metadata } from "next";
-import { Inter, Space_Grotesk } from "next/font/google";
+import { Fraunces, Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
-const inter = Inter({
-  variable: "--font-inter",
+/**
+ * Tipografi üçlüsü:
+ *   Fraunces   — yüksek kontrastlı değişken serif. Başlıklarda editoryal,
+ *                pahalı bir ton veriyor; jenerik startup sans'ından ayrışıyor.
+ *   Geist      — arayüz ve gövde. Nötr, form yoğun ekranlarda okunaklı.
+ *   Geist Mono — ölçü, adet, fiyat. Hizalı rakam teknik-spec hissi kuruyor.
+ */
+const fraunces = Fraunces({
+  variable: "--font-display",
+  subsets: ["latin", "latin-ext"],
+  axes: ["SOFT", "WONK", "opsz"],
+  display: "swap",
+});
+
+const geist = Geist({
+  variable: "--font-sans",
   subsets: ["latin", "latin-ext"],
   display: "swap",
 });
 
-const spaceGrotesk = Space_Grotesk({
-  variable: "--font-space-grotesk",
+const geistMono = Geist_Mono({
+  variable: "--font-mono",
   subsets: ["latin", "latin-ext"],
   display: "swap",
 });
@@ -27,7 +41,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="tr"
-      className={`${inter.variable} ${spaceGrotesk.variable} h-full antialiased`}
+      className={`${fraunces.variable} ${geist.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">{children}</body>
     </html>

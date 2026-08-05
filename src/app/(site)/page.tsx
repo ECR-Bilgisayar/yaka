@@ -4,15 +4,14 @@ import { prisma } from "@/lib/prisma";
 import { formatPrintSize } from "@/lib/measure";
 import { formatLira } from "@/lib/money";
 import { loadSettings, readNumber } from "@/lib/settings";
+import { Lanyard3D } from "@/components/lanyard-3d";
 
 export default async function HomePage() {
   const [products, templates, faqs, settings] = await Promise.all([
     prisma.product.findMany({
       where: { isActive: true },
       orderBy: { sortOrder: "asc" },
-      include: {
-        priceTiers: { orderBy: { minQuantity: "asc" } },
-      },
+      include: { priceTiers: { orderBy: { minQuantity: "asc" } } },
     }),
     prisma.downloadableFile.findMany({
       where: { isActive: true },
@@ -38,35 +37,106 @@ export default async function HomePage() {
 
   return (
     <>
-      <section className="shell py-16 lg:py-24">
-        <div className="max-w-2xl">
-          <span className="badge spec">{minQuantity} adetten başlayan üretim</span>
-          <h1 className="mt-4 text-4xl leading-[1.1] font-bold lg:text-5xl">
-            Kendi tasarımınızla kurumsal yaka ipi üretimi
-          </h1>
-          <p className="text-ink-soft mt-4 text-lg">
-            Şablonu indirin, tasarımınızı yükleyin, baskı öncesi onayı verin. Üretip kapınıza
-            teslim edelim.
-          </p>
-          <div className="mt-7 flex flex-wrap gap-3">
-            {lanyards[0] && (
-              <Link href={`/urun/${lanyards[0].slug}`} className="btn btn-primary">
-                Tasarımını yükle
+      {/* ------------------------------------------------------------- hero */}
+      <section className="relative overflow-hidden">
+        <div className="shell grid items-center gap-10 py-14 lg:grid-cols-[1.05fr_0.95fr] lg:py-20">
+          <div className="rise">
+            <p className="eyebrow">Kurumsal yaka ipi ve kart baskısı</p>
+
+            <h1 className="display-xl mt-6">
+              Kendi tasarımınız,
+              <br />
+              <span className="accent-word">kusursuz</span> baskı.
+            </h1>
+
+            <p className="lede mt-7 max-w-lg">
+              Şablonu indirin, tasarımınızı yükleyin, baskı öncesi onayı verin.{" "}
+              {minQuantity} adetten başlıyoruz — üretip kapınıza teslim ediyoruz.
+            </p>
+
+            <div className="mt-9 flex flex-wrap gap-3">
+              {lanyards[0] && (
+                <Link href={`/urun/${lanyards[0].slug}`} className="btn btn-primary">
+                  Tasarımını yükle
+                </Link>
+              )}
+              <Link href="/teklif" className="btn btn-ghost">
+                Teklif iste
               </Link>
-            )}
-            <Link href="#urunler" className="btn btn-ghost">
-              Ürünleri incele
-            </Link>
+            </div>
+
+            <dl className="border-line mt-12 grid max-w-lg grid-cols-3 border-t pt-6">
+              {[
+                { value: minQuantity.toString(), label: "adetten başlar" },
+                { value: lanyards.length ? "90/92" : "—", label: "cm boy seçeneği" },
+                { value: productionDays ? String(productionDays) : "—", label: "iş günü üretim" },
+              ].map((stat) => (
+                <div key={stat.label}>
+                  <dt className="spec text-ink text-3xl font-medium">{stat.value}</dt>
+                  <dd className="text-ink-muted mt-1 text-xs">{stat.label}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+
+          <div className="relative order-first h-[380px] lg:order-last lg:h-[600px]">
+            {/* Zeminde yumuşak bir ışık havuzu; 3B nesneyi sayfaya oturtuyor */}
+            <div
+              className="pointer-events-none absolute inset-0 opacity-70"
+              style={{
+                background:
+                  "radial-gradient(58% 46% at 50% 42%, rgba(232,84,47,0.13) 0%, rgba(247,245,241,0) 72%)",
+              }}
+              aria-hidden
+            />
+            <Lanyard3D className="absolute inset-0" />
           </div>
         </div>
       </section>
 
-      <section id="urunler" className="shell">
-        <h2 className="text-2xl font-bold">Yaka ipleri</h2>
-        <div className="mt-5 grid gap-3 md:grid-cols-2">
-          {lanyards.map((product) => (
+      {/* ---------------------------------------------------------- şerit */}
+      <section className="bg-ink text-paper relative overflow-hidden py-4">
+        <div className="marquee">
+          {[0, 1].map((copy) => (
+            <div key={copy} className="flex shrink-0 gap-12" aria-hidden={copy === 1}>
+              {[
+                "Tek kanca 90 cm",
+                "Çift kanca 92 cm",
+                "10 – 25 mm genişlik",
+                "Sublimasyon baskı",
+                "PVC 90 × 130 mm",
+                "Ofset 100 × 140 mm",
+                "Baskı öncesi dijital onay",
+                "E-fatura & havale",
+              ].map((item) => (
+                <span
+                  key={item}
+                  className="spec text-paper/60 flex shrink-0 items-center gap-12 text-sm whitespace-nowrap"
+                >
+                  {item}
+                  <span className="bg-flame-500 inline-block size-1 rounded-full" />
+                </span>
+              ))}
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* --------------------------------------------------------- ürünler */}
+      <section id="urunler" className="shell py-20 lg:py-28">
+        <div className="rule">
+          <p className="eyebrow">01 — Ürünler</p>
+        </div>
+
+        <h2 className="display-lg mt-6 max-w-2xl">
+          İki ürün, sonsuz <span className="accent-word">tasarım</span>.
+        </h2>
+
+        <div className="mt-10 grid gap-4 md:grid-cols-2">
+          {lanyards.map((product, index) => (
             <ProductCard
               key={product.id}
+              index={index + 1}
               slug={product.slug}
               name={product.name}
               summary={product.summary}
@@ -79,11 +149,17 @@ export default async function HomePage() {
 
         {cards.length > 0 && (
           <>
-            <h2 className="mt-12 text-2xl font-bold">Kart baskısı</h2>
-            <div className="mt-5 grid gap-3 md:grid-cols-2">
-              {cards.map((product) => (
+            <div className="rule mt-20">
+              <p className="eyebrow">02 — Kart baskısı</p>
+            </div>
+            <h2 className="display-lg mt-6 max-w-2xl">
+              Yaka ipini <span className="accent-word">tamamlayan</span> kart.
+            </h2>
+            <div className="mt-10 grid gap-4 md:grid-cols-2">
+              {cards.map((product, index) => (
                 <ProductCard
                   key={product.id}
+                  index={lanyards.length + index + 1}
                   slug={product.slug}
                   name={product.name}
                   summary={product.summary}
@@ -97,94 +173,142 @@ export default async function HomePage() {
         )}
       </section>
 
-      <section className="shell mt-16">
-        <h2 className="text-2xl font-bold">Nasıl çalışır</h2>
-        <ol className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {[
-            {
-              title: "Tasarla",
-              body: "Şablonu indirin, tasarımınızı hazırlayıp yükleyin.",
-            },
-            {
-              title: "Onayla",
-              body: "Baskı öncesi dijital onay görselini gönderiyoruz.",
-            },
-            {
-              title: "Üretelim",
-              body: productionDays
-                ? `Onayınızdan sonra ${productionDays} iş gününde üretiyoruz.`
-                : "Onayınızdan sonra üretime alıyoruz.",
-            },
-            { title: "Teslim al", body: "Kargoyla adresinize gönderiyoruz." },
-          ].map((step, index) => (
-            <li key={step.title} className="panel px-4 py-4">
-              <span className="spec text-flame-500 text-sm font-bold">0{index + 1}</span>
-              <h3 className="mt-1 font-semibold">{step.title}</h3>
-              <p className="text-ink-soft mt-1 text-sm">{step.body}</p>
-            </li>
-          ))}
-        </ol>
+      {/* --------------------------------------------------- nasıl çalışır */}
+      <section className="border-line border-y">
+        <div className="shell py-20 lg:py-28">
+          <div className="rule">
+            <p className="eyebrow">Süreç</p>
+          </div>
+
+          <h2 className="display-lg mt-6 max-w-2xl">
+            Dört adım, <span className="accent-word">sürprizsiz</span> teslim.
+          </h2>
+
+          <ol className="mt-12 grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              {
+                title: "Tasarla",
+                body: "Şablonu indirin, tasarımınızı hazırlayıp yükleyin. Ölçü ve çözünürlüğü anında kontrol ediyoruz.",
+              },
+              {
+                title: "Onayla",
+                body: "Baskı öncesi dijital onay görselini gönderiyoruz. Onayınız olmadan makineye girmiyor.",
+              },
+              {
+                title: "Üretelim",
+                body: productionDays
+                  ? `Onayınızdan sonra ${productionDays} iş gününde üretiyoruz.`
+                  : "Onayınızdan sonra üretime alıyoruz.",
+              },
+              {
+                title: "Teslim al",
+                body: "Kargoyla adresinize gönderiyoruz, takip numarasını panelinizden görüyorsunuz.",
+              },
+            ].map((step, index) => (
+              <li key={step.title} className="border-line border-t pt-5">
+                <span className="spec text-flame-500 text-sm">0{index + 1}</span>
+                <h3 className="mt-3 text-2xl">{step.title}</h3>
+                <p className="text-ink-soft mt-2 text-sm leading-relaxed">{step.body}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
       </section>
 
+      {/* -------------------------------------------------------- şablonlar */}
       {templates.length > 0 && (
-        <section className="shell mt-16">
-          <h2 className="text-2xl font-bold">Şablon ve örnek dosyalar</h2>
-          <p className="text-ink-soft mt-2">
-            Tasarımınızı doğru ölçüde hazırlamak için şablonu indirin.
+        <section className="shell py-20 lg:py-28">
+          <div className="rule">
+            <p className="eyebrow">Şablonlar</p>
+          </div>
+          <h2 className="display-lg mt-6 max-w-2xl">Doğru ölçüyle başlayın.</h2>
+          <p className="lede mt-4 max-w-lg">
+            Tasarımınızı bu şablonların üzerine kurarsanız baskı alanı birebir oturur.
           </p>
-          <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+
+          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {templates.map((file) => (
               <a
                 key={file.id}
                 href={file.fileUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="panel hover:border-flame-500 px-4 py-4 transition-colors"
+                className="panel lift group px-5 py-5"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="font-medium">{file.title}</h3>
-                  <span className="badge spec">{file.fileFormat}</span>
+                <div className="flex items-start justify-between gap-3">
+                  <h3 className="text-xl">{file.title}</h3>
+                  <span className="badge">{file.fileFormat}</span>
                 </div>
                 {file.description && (
-                  <p className="text-ink-soft mt-1 text-sm">{file.description}</p>
+                  <p className="text-ink-soft mt-2 text-sm">{file.description}</p>
                 )}
-                {file.sizeLabel && (
-                  <p className="text-ink-muted spec mt-2 text-xs">{file.sizeLabel}</p>
-                )}
+                <div className="border-line-soft mt-5 flex items-center justify-between border-t pt-3">
+                  <span className="spec text-ink-muted text-xs">{file.sizeLabel ?? "—"}</span>
+                  <span className="text-flame-600 text-sm font-medium">İndir →</span>
+                </div>
               </a>
             ))}
           </div>
         </section>
       )}
 
-      <section className="bg-ink text-paper mt-16 py-14">
-        <div className="shell flex flex-wrap items-center justify-between gap-6">
-          <div className="max-w-2xl">
-            <h2 className="text-2xl font-bold">Kurumsal siparişler</h2>
-            <p className="text-paper/70 mt-3">
-              Havale/EFT ile ödeme, e-fatura ve cari çalışma imkânı. Yüksek adetli işleriniz için
-              size özel fiyat çıkarıyoruz.
-            </p>
+      {/* --------------------------------------------------------- kurumsal */}
+      <section className="bg-ink text-paper grain relative overflow-hidden">
+        <div className="shell relative py-20 lg:py-28">
+          <div className="grid items-end gap-10 lg:grid-cols-[1.1fr_0.9fr]">
+            <div>
+              <p className="eyebrow text-paper/40">Kurumsal</p>
+              <h2 className="display-lg mt-6 max-w-xl">
+                Muhasebenizin <span className="accent-word">sevdiği</span> tedarikçi.
+              </h2>
+              <p className="mt-6 max-w-lg text-lg leading-relaxed text-paper/70">
+                Havale/EFT ile ödeme, e-fatura, cari çalışma ve yüksek adetlerde size özel fiyat.
+                Tekrar siparişte aynı tasarımı tek tıkla yeniden gönderiyorsunuz.
+              </p>
+              <Link href="/teklif" className="btn btn-primary mt-8">
+                Teklif iste
+              </Link>
+            </div>
+
+            <ul className="border-paper/15 divide-paper/10 divide-y border-t">
+              {[
+                ["Ödeme", "Kredi kartı veya havale/EFT"],
+                ["Fatura", "E-fatura ve e-arşiv"],
+                ["Cari", "Anlaşmalı müşteriye özel fiyat"],
+                ["Takip", "Sipariş durumu kendi panelinizde"],
+              ].map(([label, value]) => (
+                <li key={label} className="flex items-baseline justify-between gap-4 py-3.5">
+                  <span className="spec text-paper/40 text-xs tracking-wider uppercase">
+                    {label}
+                  </span>
+                  <span className="text-right text-sm text-paper/90">{value}</span>
+                </li>
+              ))}
+            </ul>
           </div>
-          <Link href="/teklif" className="btn btn-primary">
-            Teklif iste
-          </Link>
         </div>
       </section>
 
+      {/* -------------------------------------------------------------- sss */}
       {faqs.length > 0 && (
-        <section className="shell mt-16">
-          <h2 className="text-2xl font-bold">Sık sorulan sorular</h2>
-          <div className="mt-5 max-w-3xl space-y-2">
+        <section className="shell py-20 lg:py-28">
+          <div className="rule">
+            <p className="eyebrow">Sık sorulanlar</p>
+          </div>
+          <h2 className="display-lg mt-6 max-w-2xl">Aklınıza takılanlar.</h2>
+
+          <div className="border-line mt-10 max-w-3xl border-t">
             {faqs.map((faq) => (
-              <details key={faq.id} className="panel group px-4 py-3">
-                <summary className="cursor-pointer list-none font-medium">
-                  <span className="text-flame-500 mr-2 inline-block transition-transform group-open:rotate-90">
-                    ›
+              <details key={faq.id} className="border-line group border-b">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5">
+                  <span className="text-lg font-medium">{faq.question}</span>
+                  <span className="text-flame-500 shrink-0 text-xl transition-transform group-open:rotate-45">
+                    +
                   </span>
-                  {faq.question}
                 </summary>
-                <p className="text-ink-soft mt-2 pl-5 whitespace-pre-line">{faq.answer}</p>
+                <p className="text-ink-soft pb-5 leading-relaxed whitespace-pre-line">
+                  {faq.answer}
+                </p>
               </details>
             ))}
           </div>
@@ -195,6 +319,7 @@ export default async function HomePage() {
 }
 
 function ProductCard({
+  index,
   slug,
   name,
   summary,
@@ -202,6 +327,7 @@ function ProductCard({
   minQuantity,
   startingPrice,
 }: {
+  index: number;
   slug: string;
   name: string;
   summary: string | null;
@@ -210,22 +336,30 @@ function ProductCard({
   startingPrice: number | null;
 }) {
   return (
-    <Link href={`/urun/${slug}`} className="panel hover:border-flame-500 block px-5 py-5 transition-colors">
-      <div className="flex items-start justify-between gap-3">
-        <h3 className="text-lg font-semibold">{name}</h3>
-        {size && <span className="badge spec">{size}</span>}
+    <Link href={`/urun/${slug}`} className="panel lift group block px-6 py-6">
+      <div className="flex items-start justify-between gap-4">
+        <span className="spec text-ink-muted text-xs">
+          {String(index).padStart(2, "0")}
+        </span>
+        {size && <span className="badge">{size}</span>}
       </div>
-      {summary && <p className="text-ink-soft mt-2 text-sm">{summary}</p>}
-      <div className="mt-4 flex items-baseline justify-between">
-        <span className="text-ink-muted spec text-sm">min {minQuantity} adet</span>
+
+      <h3 className="mt-6 text-3xl">{name}</h3>
+      {summary && <p className="text-ink-soft mt-3 max-w-sm text-sm leading-relaxed">{summary}</p>}
+
+      <div className="border-line-soft mt-8 flex items-end justify-between border-t pt-4">
+        <span className="spec text-ink-muted text-xs">min {minQuantity} adet</span>
         {startingPrice !== null ? (
-          <span className="spec text-sm">
-            <span className="text-ink-muted">birim </span>
-            <span className="font-semibold">{formatLira(startingPrice)}</span>
-            <span className="text-ink-muted">&apos;den</span>
+          <span className="text-right">
+            <span className="spec text-ink text-xl font-medium">
+              {formatLira(startingPrice)}
+            </span>
+            <span className="text-ink-muted ml-1 text-xs">/ adet&apos;ten</span>
           </span>
         ) : (
-          <span className="text-flame-600 text-sm font-medium">Teklif alın</span>
+          <span className="text-flame-600 text-sm font-medium">
+            Teklif alın <span className="inline-block transition-transform group-hover:translate-x-1">→</span>
+          </span>
         )}
       </div>
     </Link>

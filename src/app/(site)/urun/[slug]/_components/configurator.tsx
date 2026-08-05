@@ -7,6 +7,7 @@ import { calculatePrice, type SelectedOptionInput } from "@/lib/pricing";
 import { formatKurus, toKurus } from "@/lib/money";
 import { FileUpload, formatBytes, type UploadedFile } from "@/components/file-upload";
 import { DESIGN_ACCEPT_ATTR, isPreviewableType } from "@/lib/storage-constants";
+import { Lanyard3D } from "@/components/lanyard-3d";
 import { LivePreview, type PreviewDesign } from "./live-preview";
 
 export type ConfiguratorProduct = {
@@ -135,6 +136,9 @@ export function Configurator({
     }
     previousTierRef.current = current;
   }, [breakdown.appliedTier?.minQuantity]);
+
+  const isDoubleHook =
+    product.slug.includes("cift") || product.name.toLocaleLowerCase("tr").includes("çift");
 
   const widthOption = selection["width"]?.[0];
   const strapWidthMm = widthOption ? Number(widthOption.replace(/[^\d]/g, "")) || 20 : 20;
@@ -379,21 +383,50 @@ export function Configurator({
 
       <aside className="lg:sticky lg:top-6">
         <div className="panel overflow-hidden">
-          <div className="bg-paper-sunken/60 border-line border-b px-4 py-5">
-            <LivePreview
-              kind={product.kind}
-              design={previewDesign}
-              strapWidthMm={strapWidthMm}
-              lengthCm={product.printWidthMm ? product.printWidthMm / 10 : null}
-              hookType={
-                product.slug.includes("cift") || product.name.toLowerCase().includes("çift")
-                  ? "DOUBLE"
-                  : "SINGLE"
-              }
-              cardWidthMm={product.printWidthMm}
-              cardHeightMm={product.printHeightMm}
-              withPouch={hasPouch}
-            />
+          <div className="bg-paper-sunken/60 border-line border-b">
+            {product.kind === "LANYARD" ? (
+              /* Yaka ipinde 3B model: tasarım gerçek şeridin üzerinde dönüyor */
+              <div>
+                <Lanyard3D
+                  className="h-[400px] w-full"
+                  widthMm={strapWidthMm}
+                  textureUrl={previewDesign?.isPreviewable ? previewDesign.url : undefined}
+                  fallback={
+                    <div className="px-4 py-5">
+                      <LivePreview
+                        kind="LANYARD"
+                        design={previewDesign}
+                        strapWidthMm={strapWidthMm}
+                        lengthCm={product.printWidthMm ? product.printWidthMm / 10 : null}
+                        hookType={isDoubleHook ? "DOUBLE" : "SINGLE"}
+                        cardWidthMm={null}
+                        cardHeightMm={null}
+                      />
+                    </div>
+                  }
+                />
+                <div className="text-ink-muted spec border-line-soft flex justify-center gap-5 border-t py-2.5 text-xs">
+                  {product.printWidthMm && <span>boy {product.printWidthMm / 10} cm</span>}
+                  <span>genişlik {strapWidthMm} mm</span>
+                  {previewDesign && !previewDesign.isPreviewable && (
+                    <span className="text-amber-line">önizlenemeyen dosya</span>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div className="px-4 py-5">
+                <LivePreview
+                  kind={product.kind}
+                  design={previewDesign}
+                  strapWidthMm={strapWidthMm}
+                  lengthCm={product.printWidthMm ? product.printWidthMm / 10 : null}
+                  hookType={null}
+                  cardWidthMm={product.printWidthMm}
+                  cardHeightMm={product.printHeightMm}
+                  withPouch={hasPouch}
+                />
+              </div>
+            )}
           </div>
 
           <div className="px-4 py-4">
