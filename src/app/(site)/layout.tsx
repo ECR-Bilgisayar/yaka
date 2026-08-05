@@ -22,8 +22,8 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
   return (
     <>
       <header className="border-line bg-paper/90 sticky top-0 z-30 border-b backdrop-blur">
-        <div className="shell flex h-16 items-center justify-between gap-4">
-          <Brand height={34} />
+        <div className="shell flex h-20 items-center justify-between gap-4">
+          <Brand height={46} priority />
 
           <nav className="flex items-center gap-2">
             {user ? (
@@ -56,7 +56,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       <footer className="border-line mt-16 border-t py-10">
         <div className="shell flex flex-wrap justify-between gap-8">
           <div>
-            <Brand href={null} height={30} />
+            <Brand href={null} height={52} />
             <p className="text-ink-muted mt-2 text-sm">
               {legalName ?? "Kurumsal yaka ipi ve kart baskısı"}
             </p>

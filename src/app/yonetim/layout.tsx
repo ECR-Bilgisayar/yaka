@@ -16,7 +16,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     <div className="flex min-h-screen flex-col lg:flex-row">
       <aside className="border-line bg-ink text-paper shrink-0 border-b lg:min-h-screen lg:w-64 lg:border-b-0 lg:border-r">
         <div className="flex items-center justify-between px-5 py-5 lg:block">
-          <Brand height={28} onDark />
+          <Brand height={38} onDark priority />
           <p className="text-paper/50 mt-1.5 text-xs">Yönetim Paneli</p>
         </div>
         <AdminNav />

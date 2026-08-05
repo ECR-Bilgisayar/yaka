@@ -4,8 +4,8 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
   return (
     <div className="flex min-h-screen flex-col">
       <header className="border-line border-b">
-        <div className="shell flex h-16 items-center">
-          <Brand height={34} />
+        <div className="shell flex h-20 items-center">
+          <Brand height={46} priority />
         </div>
       </header>
 
