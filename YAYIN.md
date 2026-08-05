@@ -1,0 +1,156 @@
+# Yayına alma
+
+Vercel + Neon (Postgres) + Supabase Storage kurulumu. Sırayla yapılacak işler.
+
+> **Hesap açma ve ödeme adımlarını sizin yapmanız gerekiyor** — parola girmem
+> gereken yerlerde ilerleyemem. Her adımda ne kopyalayıp nereye yapıştıracağınızı
+> yazdım.
+
+---
+
+## 1. Kodu GitHub'a koy
+
+```bash
+gh repo create ecr-yaka-ipi --private --source=. --push
+```
+
+`gh` kurulu değilse GitHub'da boş bir **private** repo açıp:
+
+```bash
+git remote add origin https://github.com/<kullanici>/ecr-yaka-ipi.git
+git push -u origin main
+```
+
+`.env` gitignore'da — gerçek şifreler repoya gitmiyor, kontrol edildi.
+
+---
+
+## 2. Veritabanı — Neon
+
+1. [neon.tech](https://neon.tech) → GitHub ile giriş → yeni proje
+2. Bölge: **Frankfurt** (Türkiye'ye en yakını, gecikme düşük)
+3. Dashboard → **Connection string** → *Pooled connection* olanı kopyala
+4. Sonu `?sslmode=require` ile bitmeli
+
+Ücretsiz katman 0.5 GB veri + 190 saat/ay hesaplama veriyor. Bu proje için
+fazlasıyla yeter; dolarsa Supabase'e taşımak yarım saatlik iş.
+
+---
+
+## 3. Dosya depolama — Supabase Storage
+
+1. [supabase.com](https://supabase.com) → yeni proje (bölge: **Frankfurt**)
+2. **Storage** → yeni bucket: `yaka-ipi`
+   - Public **kapalı** kalsın; müşteri tasarımları herkese açık olmamalı.
+     Şablon ve örnek dosyalar zaten uygulama üzerinden servis ediliyor.
+3. **Project Settings → Storage → S3 Connection** → *Enable*
+4. Şu dört değeri kopyala: endpoint, region, access key ID, secret access key
+
+Supabase Storage S3 uyumlu olduğu için kodda değişiklik gerekmiyor; sadece
+aşağıdaki değişkenleri doldurmak yeterli.
+
+---
+
+## 4. Vercel
+
+1. [vercel.com](https://vercel.com) → GitHub ile giriş → **Add New Project** →
+   repoyu seç
+2. Framework: Next.js (otomatik algılar)
+3. **Build Command**'ı şununla değiştir:
+
+```
+pnpm build:deploy
+```
+
+Bu komut önce veritabanı migration'larını uygular, sonra derler. Böylece her
+yayında şema güncel kalır.
+
+4. **Environment Variables** — hepsi Production + Preview için:
+
+| Değişken | Değer |
+|---|---|
+| `DATABASE_URL` | Neon pooled connection string |
+| `AUTH_SECRET` | `openssl rand -base64 32` çıktısı |
+| `AUTH_URL` | `https://alanadiniz.com` |
+| `AUTH_TRUST_HOST` | `true` |
+| `S3_ENDPOINT` | `https://<proje-ref>.supabase.co/storage/v1/s3` |
+| `S3_REGION` | Supabase'in verdiği bölge (örn. `eu-central-1`) |
+| `S3_BUCKET` | `yaka-ipi` |
+| `S3_ACCESS_KEY_ID` | Supabase S3 access key |
+| `S3_SECRET_ACCESS_KEY` | Supabase S3 secret |
+| `S3_PUBLIC_BASE_URL` | `https://<proje-ref>.supabase.co/storage/v1/object/public/yaka-ipi` |
+| `NEXT_PUBLIC_SITE_URL` | `https://alanadiniz.com` |
+
+5. **Deploy**
+
+---
+
+## 5. İlk veriyi yükle
+
+Yayın tamamlandıktan sonra, yerel makineden üretim veritabanına bağlanıp
+ürünleri ve seçenekleri oluştur:
+
+```bash
+DATABASE_URL="<neon-connection-string>" SEED_ADMIN_EMAIL="siz@ecrbilgisayar.com" SEED_ADMIN_PASSWORD="<güçlü-bir-şifre>" pnpm db:seed
+```
+
+Bu komut ürünleri, seçenek gruplarını, ayarları ve yönetici hesabını açar.
+Fiyatları **oluşturmaz** — onları panelden gireceksiniz.
+
+---
+
+## 6. Alan adını bağla
+
+Vercel → proje → **Settings → Domains** → alan adını ekle.
+
+Vercel size iki kayıt verir; alan adının DNS panelinde (GoDaddy, Natro,
+Cloudflare, hangisiyse) şunları girin:
+
+| Tür | Ad | Değer |
+|---|---|---|
+| A | `@` | `76.76.21.21` |
+| CNAME | `www` | `cname.vercel-dns.com` |
+
+Alt alan adı kullanacaksanız (`yakaipi.ecrbilgisayar.com`) sadece bir CNAME
+yeterli. SSL sertifikasını Vercel otomatik alır, ~1 dakika sürer.
+
+`AUTH_URL` ve `NEXT_PUBLIC_SITE_URL` değişkenlerini bağladığınız alan adıyla
+güncelleyip yeniden deploy edin.
+
+---
+
+## 7. Yayın sonrası panelden girilecekler
+
+Site açıldığında `/yonetim` adresine yönetici hesabıyla girip:
+
+- [ ] **Fiyatlar** — adet kademeleri ve birim fiyatlar, seçenek fiyat farkları
+- [ ] **Seçenekler** — satılacak ip genişlikleri, baskı teknikleri, aksesuarlar
+- [ ] **Ayarlar** — KDV, üretim süresi, kargo kuralları, **havale hesapları**,
+      şirket ünvanı/vergi bilgileri, WhatsApp numarası
+- [ ] **İçerik** — mesafeli satış sözleşmesi, KVKK metni, iade koşulları
+      (bunlar yayınlanmadan sipariş almak yasal risk taşır), SSS, şablon dosyaları
+- [ ] **Ürünler** — ürün görselleri ve açıklamalar
+
+Fiyat girilmeyen üründe site tutar göstermez, teklif formuna yönlendirir.
+Yasal metin girilmeyen sayfa yayınlanmaz.
+
+---
+
+## Bilinen eksikler
+
+| Konu | Durum |
+|---|---|
+| Online ödeme (Moka) | **Bağlanmadı.** Sipariş "ödeme bekleniyor" olarak açılıyor, havale hesapları gösteriliyor. Onay sonrası bağlanacak. |
+| Baskı öncesi onay (proof) arayüzü | Veri modeli hazır, ekranlar yapılmadı |
+| E-posta bildirimleri | Yok — sipariş bildirimi panelden takip ediliyor |
+| E-fatura entegrasyonu | Yok |
+| Çerez bildirimi | Yok |
+
+---
+
+## Sonradan Moka bağlanırken
+
+`.env`'e `MOKA_*` değerleri girilecek ve ödeme adımı sipariş oluşturma akışına
+eklenecek. Veri modeli hazır: `Payment` tablosunda sağlayıcı referansları ve
+ham yanıtları tutacak alanlar duruyor, sipariş durumu `AWAITING_PAYMENT`'tan
+`PAYMENT_RECEIVED`'a geçiyor. Mevcut havale akışı bozulmadan yanına eklenir.

@@ -102,12 +102,15 @@ yazılır; doldurulduğunda aynı anahtarlarla S3'e geçer, kod değişmez. Mü�
 tasarımları herkese açık değildir — `/api/dosya/...` rotası sahibi ve yönetici
 dışında 403 döner.
 
+## Yayına alma
+
+Vercel + Neon + Supabase Storage adımları için [YAYIN.md](YAYIN.md).
+
 ## Sıradaki işler
 
-- [ ] Sepet ve ödeme akışı
-- [ ] Moka entegrasyonu
-- [ ] Havale bildirimi ekranı
+- [ ] Moka entegrasyonu (veri modeli hazır, `Payment` tablosu bekliyor)
+- [ ] Havale dekont bildirimi ekranı
 - [ ] Baskı öncesi onay (proof) gönderme/onaylama arayüzü
-- [ ] Müşteri panelinde "aynı siparişi tekrarla"
 - [ ] Ürün görseli yükleme ekranı
 - [ ] E-posta bildirimleri, e-fatura entegrasyonu
+- [ ] Çerez bildirimi

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { loadSettings, readText } from "@/lib/settings";
+import { getCartCount } from "@/lib/cart";
 import { Brand, BRAND_NAME } from "@/components/brand";
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
@@ -18,6 +19,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
 
   const whatsapp = readText(settings, "whatsapp_number");
   const legalName = readText(settings, "company_legal_name");
+  const cartCount = user ? await getCartCount(user.id) : 0;
 
   return (
     <>
@@ -33,6 +35,14 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
                     Yönetim
                   </Link>
                 )}
+                <Link href="/sepet" className="btn btn-ghost px-3 py-2 text-sm">
+                  Sepet
+                  {cartCount > 0 && (
+                    <span className="bg-flame-500 spec ml-1 rounded-full px-1.5 py-0.5 text-[11px] text-white">
+                      {cartCount}
+                    </span>
+                  )}
+                </Link>
                 <Link href="/hesabim" className="btn btn-ink px-3 py-2 text-sm">
                   Hesabım
                 </Link>

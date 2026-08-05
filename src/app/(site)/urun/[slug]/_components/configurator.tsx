@@ -1,7 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+
+import { addToCart } from "@/app/(site)/sepet/actions";
 
 import { calculatePrice, type SelectedOptionInput } from "@/lib/pricing";
 import { formatKurus, toKurus } from "@/lib/money";
@@ -85,6 +88,10 @@ export function Configurator({
   const [quantity, setQuantity] = useState(product.minQuantity);
   const [design, setDesign] = useState<UploadedFile | null>(null);
   const [note, setNote] = useState("");
+
+  const router = useRouter();
+  const [adding, startAdding] = useTransition();
+  const [cartError, setCartError] = useState<string | null>(null);
 
   const selectedOptions: SelectedOptionInput[] = useMemo(() => {
     const result: SelectedOptionInput[] = [];
@@ -482,16 +489,46 @@ export function Configurator({
 
                 {nextTierHint(product.tiers, quantity, breakdown.optionUnitDelta)}
 
-                <button
-                  type="button"
-                  className="btn btn-primary mt-4 w-full"
-                  disabled={breakdown.belowMinimum}
-                >
-                  Sepete ekle
-                </button>
-                <p className="text-ink-muted mt-2 text-center text-xs">
-                  Sepet ve ödeme adımı henüz devrede değil.
-                </p>
+                {isLoggedIn ? (
+                  <button
+                    type="button"
+                    className="btn btn-primary mt-4 w-full"
+                    disabled={breakdown.belowMinimum || adding}
+                    onClick={() => {
+                      setCartError(null);
+                      startAdding(async () => {
+                        const result = await addToCart({
+                          productId: product.id,
+                          quantity,
+                          options: selectedOptions.map((option) => ({
+                            optionCode: option.optionCode,
+                            optionLabel: option.optionLabel,
+                            valueCode: option.valueCode,
+                            valueLabel: option.valueLabel,
+                          })),
+                          designUploadId: design?.id ?? null,
+                          customerNote: note,
+                        });
+
+                        if (result.ok) router.push("/sepet");
+                        else setCartError(result.error);
+                      });
+                    }}
+                  >
+                    {adding ? "Ekleniyor…" : "Sepete ekle"}
+                  </button>
+                ) : (
+                  <Link
+                    href={`/giris?devam=/urun/${product.slug}`}
+                    className="btn btn-primary mt-4 w-full"
+                  >
+                    Sipariş için giriş yapın
+                  </Link>
+                )}
+
+                {cartError && (
+                  <p className="text-flame-600 mt-2 text-center text-sm">{cartError}</p>
+                )}
               </>
             )}
 
