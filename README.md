@@ -43,17 +43,31 @@ pnpm db:studio    # Prisma Studio
 ```
 src/
   app/
-    (auth)/          giriş & kayıt
-    yonetim/         admin paneli
-      fiyatlar/      adet kademeleri + seçenek fiyat farkları
-      siparisler/    liste, detay, durum akışı
-      ayarlar/       KDV, kargo, üretim süresi, şirket bilgileri
-    hesabim/         müşteri paneli
+    (auth)/            giriş & kayıt
+    (site)/            müşteriye açık site
+      urun/[slug]/     ürün konfigüratörü + canlı önizleme
+      teklif/          teklif formu
+      [slug]/          panelden yönetilen yasal metinler
+    yonetim/           admin paneli
+      fiyatlar/        adet kademeleri + seçenek fiyat farkları
+      urunler/         ürün CRUD ve seçenek bağlama
+      secenekler/      seçenek grubu ve değer CRUD
+      icerik/          SSS, yasal metinler, şablon dosyaları
+      siparisler/      liste, detay, durum akışı
+      musteriler/      cari, indirim, yetki
+      ayarlar/         KDV, kargo, havale hesapları, şirket bilgileri
+    api/
+      yukle/           dosya yükleme
+      dosya/[...key]/  yetki kontrollü dosya servisi
+    hesabim/           müşteri paneli
   lib/
-    pricing.ts       fiyat motoru (kademe + seçenek farkı + indirim)
-    money.ts         kuruş tabanlı para hesabı
-    order-status.ts  durum etiketleri ve izinli geçişler
-    storage.ts       presigned upload
+    pricing.ts         fiyat motoru (kademe + seçenek farkı + indirim)
+    money.ts           kuruş tabanlı para hesabı
+    measure.ts         ölçü biçimlendirme (ip cm, kart mm)
+    order-status.ts    durum etiketleri ve izinli geçişler
+    storage.ts         S3 / yerel disk dosya deposu
+    image-info.ts      PNG-JPEG başlığından ölçü ve DPI
+    settings.ts        panelden yönetilen ayarlara tipli erişim
 prisma/schema.prisma
 ```
 
@@ -81,12 +95,19 @@ AWAITING_PAYMENT → PAYMENT_RECEIVED → PROOF_PENDING → PROOF_SENT
 `src/lib/order-status.ts` içindeki `NEXT_STATUSES` ile sınırlıdır; her geçiş
 `OrderEvent` olarak kaydedilir ve müşteri paneline yansır (`isPublic`).
 
+## Dosya depolama
+
+`S3_*` değişkenleri boşken yüklemeler proje içindeki `.data/uploads` klasörüne
+yazılır; doldurulduğunda aynı anahtarlarla S3'e geçer, kod değişmez. Müşteri
+tasarımları herkese açık değildir — `/api/dosya/...` rotası sahibi ve yönetici
+dışında 403 döner.
+
 ## Sıradaki işler
 
-- [ ] Ürün konfigüratörü (dosya yükleme + canlı önizleme)
 - [ ] Sepet ve ödeme akışı
 - [ ] Moka entegrasyonu
 - [ ] Havale bildirimi ekranı
 - [ ] Baskı öncesi onay (proof) gönderme/onaylama arayüzü
-- [ ] Ana sayfa içeriği: gerçek üretim görselleri, şablon indirmeleri, SSS
-- [ ] Mesafeli satış sözleşmesi & KVKK metinleri
+- [ ] Müşteri panelinde "aynı siparişi tekrarla"
+- [ ] Ürün görseli yükleme ekranı
+- [ ] E-posta bildirimleri, e-fatura entegrasyonu

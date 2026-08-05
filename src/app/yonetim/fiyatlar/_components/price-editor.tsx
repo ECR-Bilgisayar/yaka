@@ -1,9 +1,11 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 
 import { formatLira } from "@/lib/money";
 import { savePrices } from "../actions";
+import { addPriceTier, deletePriceTier } from "../../urunler/actions";
 
 export type ProductPricing = {
   id: string;
@@ -86,8 +88,12 @@ export function PriceEditor({
     ),
   );
 
+  const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
+  const [newTier, setNewTier] = useState<{ productId: string; min: string; max: string } | null>(
+    null,
+  );
 
   const emptyTierCount = useMemo(
     () => Object.values(tierDrafts).filter((draft) => parseAmount(draft.unitPrice) === 0).length,
@@ -136,6 +142,7 @@ export function PriceEditor({
                   <th className="px-4 py-2.5 font-medium">Birim fiyat (₺, KDV hariç)</th>
                   <th className="px-4 py-2.5 font-medium">Teklife yönlendir</th>
                   <th className="px-4 py-2.5 text-right font-medium">Örnek toplam</th>
+                  <th className="px-4 py-2.5" />
                 </tr>
               </thead>
               <tbody>
@@ -187,11 +194,92 @@ export function PriceEditor({
                       <td className="spec text-ink-muted px-4 py-2.5 text-right whitespace-nowrap">
                         {unit > 0 ? `${sampleQty} × ${formatLira(unit)} = ${formatLira(unit * sampleQty)}` : "—"}
                       </td>
+                      <td className="px-4 py-2.5 text-right">
+                        <button
+                          type="button"
+                          className="text-flame-600 text-sm hover:underline"
+                          disabled={pending}
+                          onClick={() => {
+                            if (!confirm(`${tierLabel(tier.minQuantity, tier.maxQuantity)} kademesi silinsin mi?`)) return;
+                            startTransition(async () => {
+                              const result = await deletePriceTier(tier.id);
+                              if (result.ok) router.refresh();
+                              else setMessage({ tone: "error", text: result.error });
+                            });
+                          }}
+                        >
+                          Sil
+                        </button>
+                      </td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
+          </div>
+
+          <div className="border-line-soft flex flex-wrap items-end gap-2 border-t px-4 py-3">
+            {newTier?.productId === product.id ? (
+              <>
+                <label className="text-sm">
+                  <span className="field-label">Alt sınır</span>
+                  <input
+                    type="number"
+                    min={1}
+                    className="field spec w-28 py-2"
+                    value={newTier.min}
+                    onChange={(e) => setNewTier({ ...newTier, min: e.target.value })}
+                  />
+                </label>
+                <label className="text-sm">
+                  <span className="field-label">Üst sınır (boş = sınırsız)</span>
+                  <input
+                    type="number"
+                    min={1}
+                    className="field spec w-40 py-2"
+                    value={newTier.max}
+                    onChange={(e) => setNewTier({ ...newTier, max: e.target.value })}
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="btn btn-ink py-2.5"
+                  disabled={pending}
+                  onClick={() =>
+                    startTransition(async () => {
+                      const result = await addPriceTier({
+                        productId: product.id,
+                        minQuantity: Number(newTier.min),
+                        maxQuantity: newTier.max.trim() ? Number(newTier.max) : null,
+                      });
+                      if (result.ok) {
+                        setNewTier(null);
+                        router.refresh();
+                      } else {
+                        setMessage({ tone: "error", text: result.error });
+                      }
+                    })
+                  }
+                >
+                  Ekle
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost py-2.5"
+                  onClick={() => setNewTier(null)}
+                >
+                  Vazgeç
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-ghost px-3 py-1.5 text-sm"
+                onClick={() => setNewTier({ productId: product.id, min: "", max: "" })}
+              >
+                + Kademe ekle
+              </button>
+            )}
           </div>
         </section>
       ))}

@@ -1,10 +1,10 @@
 import { prisma } from "@/lib/prisma";
+import { CustomerEditor } from "./_components/customer-editor";
 
 export const metadata = { title: "Müşteriler" };
 
 export default async function CustomersPage() {
   const customers = await prisma.user.findMany({
-    where: { role: "CUSTOMER" },
     orderBy: { createdAt: "desc" },
     take: 200,
     select: {
@@ -13,6 +13,7 @@ export default async function CustomersPage() {
       email: true,
       phone: true,
       accountType: true,
+      role: true,
       isTrusted: true,
       discountRate: true,
       createdAt: true,
@@ -44,6 +45,7 @@ export default async function CustomersPage() {
                   <th className="px-4 py-2.5 text-right font-medium">Sipariş</th>
                   <th className="px-4 py-2.5 text-right font-medium">İndirim</th>
                   <th className="px-4 py-2.5 text-right font-medium">Kayıt</th>
+                  <th className="px-4 py-2.5" />
                 </tr>
               </thead>
               <tbody>
@@ -66,6 +68,7 @@ export default async function CustomersPage() {
                         {customer.accountType === "CORPORATE" ? "Kurumsal" : "Bireysel"}
                       </span>
                       {customer.isTrusted && <span className="badge ml-1">cari</span>}
+                      {customer.role === "ADMIN" && <span className="badge ml-1">yönetici</span>}
                     </td>
                     <td className="spec px-4 py-3 text-right">{customer._count.orders}</td>
                     <td className="spec px-4 py-3 text-right">
@@ -73,6 +76,21 @@ export default async function CustomersPage() {
                     </td>
                     <td className="text-ink-muted spec px-4 py-3 text-right text-xs">
                       {customer.createdAt.toLocaleDateString("tr-TR")}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <CustomerEditor
+                        customer={{
+                          id: customer.id,
+                          name: customer.name,
+                          email: customer.email,
+                          phone: customer.phone,
+                          accountType: customer.accountType,
+                          role: customer.role,
+                          isTrusted: customer.isTrusted,
+                          discountRate:
+                            customer.discountRate === null ? null : Number(customer.discountRate),
+                        }}
+                      />
                     </td>
                   </tr>
                 ))}

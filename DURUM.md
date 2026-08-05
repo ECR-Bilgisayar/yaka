@@ -3,7 +3,7 @@
 Projede nerede olduğumuzun kaydı. Ürün kararları için [BRIEF.md](BRIEF.md),
 kurulum ve mimari için [README.md](README.md).
 
-**Son güncelleme:** 4 Ağustos 2026
+**Son güncelleme:** 5 Ağustos 2026
 
 ---
 
@@ -43,16 +43,55 @@ Kodda sabit fiyat yok — Mustafa Bey'in kararı gereği her şey panelden giril
   hatası fiyat × adet çarpımında gözle görülür tutara dönüşüyordu
 
 ### Admin paneli (`/yonetim`)
+
+Kural: **satışı ve siteyi etkileyen her veri panelden yönetilir**, kodda sabit
+ürün/fiyat/metin yok.
+
 | Ekran | Durum |
 |---|---|
 | Genel bakış | Açık sipariş / onay bekleyen / üretimde / yeni teklif sayaçları, boş fiyat uyarısı, son siparişler |
-| **Fiyatlar** | Ürün başına adet kademeleri + seçenek fiyat farkları, canlı örnek toplam, toplu kaydet |
+| **Fiyatlar** | Adet kademeleri (ekle/sil/düzenle) + seçenek fiyat farkları, canlı örnek toplam, toplu kaydet |
+| **Ürünler** | Tam CRUD: ad, adres, tip, kanca, ölçü, min adet ve artış, açıklama, sıra, satışta/pasif, seçenek bağlama (zorunlu/opsiyonel) |
+| **Seçenekler** | Grup ve değer CRUD: ip genişliği, baskı yüzü, baskı tekniği, aksesuar, yaka poşeti — hepsi eklenip çıkarılabilir |
+| **İçerik** | SSS, yasal metinler (mesafeli satış / KVKK / iade / gizlilik), indirilebilir şablon ve örnek dosyalar (yükleme dahil) |
 | Siparişler | Durum filtresi, sipariş no / firma / kişi araması |
 | Sipariş detayı | Kalemler ve seçenek dökümü, tutar özeti, proof geçmişi, havale bildirimleri, durum zaman çizgisi, iç not |
-| Ürünler & Seçenekler | Hangi ürün hangi seçeneği kullanıyor, kaç kademe tanımlı |
 | Teklif talepleri | Liste |
-| Müşteriler | Kurumsal/bireysel, cari işareti, indirim oranı, sipariş sayısı |
-| Ayarlar | KDV, min adet, üretim süresi, proof süresi, kargo, havale, şirket bilgileri |
+| **Müşteriler** | Cari işareti, özel indirim oranı, hesap tipi ve yönetici yetkisi düzenlenebilir |
+| **Ayarlar** | KDV, min adet, üretim ve proof süreleri, kargo firması, **kargo ücret kademeleri**, **havale hesapları (IBAN)**, Moka açık/kapalı ve taksit, şirket ve iletişim bilgileri |
+
+Son yöneticinin yetkisi kaldırılamıyor ve siparişi olan ürün silinemiyor —
+panelden kendini kilitleme ya da sipariş geçmişini bozma ihtimali kapalı.
+
+### Ürün konfigüratörü (`/urun/[slug]`)
+- Solda seçenek formu, sağda canlı önizleme ve fiyat özeti
+- Seçeneklerde adet başına fark rozeti (`+₺3,50` gibi)
+- Adet kısayolları kademe sınırlarından üretiliyor; kademe değişince birim
+  fiyatta turuncu flaş
+- Bir üst kademeye çıkınca birim fiyatın yüzde kaç düşeceğini söyleyen teşvik
+- Dosya yükleme: PDF / AI / EPS / PSD / PNG / JPG / TIFF, 100 MB'a kadar
+- PNG ve JPEG'de piksel ölçüsü ve DPI dosya başlığından okunuyor; düşük
+  çözünürlükte uyarı çıkıyor ama sipariş engellenmiyor
+- Okunamayan tiplerde "üretim öncesi biz kontrol edeceğiz" deniyor — yanlışlıkla
+  "hatalı" damgası vurulmuyor
+- Canlı önizleme: yaka ipinde tasarım 90° çevrilip iki şeride uygulanıyor,
+  şerit kalınlığı seçilen ip genişliğiyle değişiyor, tek/çift kanca farkı
+  çizimde görünüyor; kartta doğru en-boy oranı ve yaka poşeti seçilirse poşet
+- Fiyat girilmemiş ya da teklife ayrılmış kademede tutar gösterilmiyor, teklif
+  formuna yönlendiriliyor
+
+### Dosya depolama
+S3 bilgileri girilene kadar yüklemeler proje içindeki `.data/uploads` klasörüne
+yazılıyor; `.env` doldurulduğu anda aynı anahtarlarla S3'e geçiyor. Müşteri
+tasarımları herkese açık değil — `/api/dosya` rotası sahibi ve yönetici dışında
+403 döndürüyor.
+
+### Site (müşteri tarafı)
+- Ana sayfa: ürün kartları (fiyat girilmişse "birim ₺X'den", girilmemişse
+  "Teklif alın"), nasıl çalışır, şablon indirmeleri, kurumsal bant, SSS
+- Ürün sayfası: konfigüratör
+- `/teklif`: teklif formu, panele düşüyor
+- `/[slug]`: panelden yönetilen yasal metinler; içeriği boş sayfa yayınlanamıyor
 
 ### Sipariş durum akışı (`src/lib/order-status.ts`)
 ```
@@ -86,69 +125,81 @@ göre `src/lib/measure.ts` içinde belirleniyor:
 - Fiyat girilince "teklife yönlendir" işaretinin otomatik kalktığı doğrulandı
   (ilk halinde kalıyordu; tutar girilse bile fiyat sitede görünmeyecekti — düzeltildi)
 - Ana sayfada yaka ipleri cm, kartlar mm gösteriyor
+- Konfigüratörde 50 adet × ₺28,50 → KDV ₺285,00 → toplam ₺1.710,00 hesabı doğru;
+  101 adete çıkınca kademe ₺24,00'e düşüp toplam ₺2.908,80 oluyor
+- Tasarım dosyası yüklendi: 900 × 20 px PNG ölçüsü başlıktan okundu, dosya diske
+  yazıldı, önizlemede iki şeride de uygulandı (ilk denemede SVG dönüşümündeki
+  fazladan yansıtma yüzünden görünmüyordu — düzeltildi)
+- İp genişliği 25 mm seçilince önizlemedeki şerit kalınlaşıyor
+- Ofset kartta yaka poşeti seçeneği çıkıyor, PVC kartta çıkmıyor
+- Fiyatı olmayan üründe konfigüratör tutar göstermeyip teklif formuna yönlendiriyor
 - `pnpm build` ve `tsc --noEmit` temiz, tarayıcı konsolu hatasız
+
+> Doğrulama sırasında girilen örnek fiyatlar sonradan **temizlendi**. Şu an hiçbir
+> kademede fiyat yok; site bilinçli olarak "Teklif alın" gösteriyor. Gerçek
+> fiyatlar panelden girilecek.
 
 ---
 
 ## Kalanlar
 
-### 1. Ürün konfigüratörü (en büyük parça)
-- Solda form, sağda canlı önizleme
-- Adım akışı: ürün tipi → genişlik & aksesuar → adet → dosya yükle →
-  kart hizmeti → özet
-- Adet kademesi atlandığında birim fiyatta turuncu flaş (`.tier-drop` hazır)
-- Dosya yüklendiğinde ölçü/çözünürlük kontrolü; hata varsa uyarı + "tasarım
-  hizmeti ekle" önerisi
-- Yüklenen tasarımın ip şeridine maskelenmiş önizlemesi
-
-### 2. Sepet ve ödeme
+### 1. Sepet ve ödeme
 - Sepet ekranı ve sipariş özeti
 - Adres seçimi / ekleme
 - Mesafeli satış sözleşmesi onayı
 - **Moka entegrasyonu** — hesap bilgileri gelince (`.env` alanları hazır)
 - Havale/EFT akışı: sipariş ver → dekont bildir → muhasebe onayı
 
-### 3. Baskı öncesi onay (proof) arayüzü
+### 2. Baskı öncesi onay (proof) arayüzü
 - Admin: onay görseli yükle, müşteriye gönder
 - Müşteri: onayla / revizyon iste
 - Onay gelmezse süre aşımı (ayarlardaki `proof_expiry_days`)
 
-### 4. Müşteri paneli
+### 3. Müşteri paneli
 - Sipariş detayı ve durum çizgisi
 - **"Aynı siparişi tekrarla"** — kurumsal müşteri için en değerli buton
 - Adres ve firma bilgisi yönetimi
 
-### 5. Site içeriği
-- Gerçek üretim fotoğrafları (Mustafa Bey'den gelecek)
-- İndirilebilir şablon dosyaları + örnek tasarım galerisi
+### 4. Site içeriği (panel hazır, içerik bekleniyor)
+- Gerçek üretim fotoğrafları — panele ürün görseli yükleme ekranı eklenecek
+- Şablon ve örnek dosyalar: panelden yüklenebiliyor, dosyaların kendisi bekleniyor
 - Kademeli fiyat tablosu (fiyatlar girilince otomatik dolar)
-- Nasıl çalışır bölümü, SSS, referans logoları
-- Teklif formu
+- Referans logoları
 
-### 6. Yasal
-- Mesafeli satış sözleşmesi
-- KVKK aydınlatma metni
-- İade ve iptal koşulları (kişiye özel üretimde cayma hakkı istisnası)
-- Çerez bildirimi
+### 5. Yasal
+Sayfa taslakları panelde hazır (mesafeli satış, KVKK, iade, gizlilik);
+metinler girilip yayına alınacak. Çerez bildirimi henüz yok.
 
-### 7. Operasyon
+### 6. Operasyon
 - E-posta bildirimleri (sipariş alındı, onay bekliyor, kargoya verildi)
 - E-fatura entegrasyonu (sağlayıcı seçilince)
+- S3/R2 bucket bilgileri (`.env`) — girilene kadar yüklemeler yerel diskte
 - Domain + hosting, üretim ortamı deploy
 
 ---
 
 ## Bekleyen cevaplar
 
-Tam liste [BRIEF.md](BRIEF.md) sonunda. Öncelikliler:
+Artık bunların **hiçbiri kod değişikliği gerektirmiyor** — hepsi panelden
+giriliyor. Cevap geldiğinde yapılacak iş sadece veri girişi:
 
-1. İp genişlikleri — hangileri satılacak?
-2. Baskı tekniği: sublimasyon / serigrafi, müşteri seçebilecek mi?
-3. Aksesuar listesi: hangileri standart, hangileri ücretli?
-4. Yaka poşeti ölçüsü ve ücreti
-5. Üretim süresi ve ekspres seçeneği
-6. Kargo firması ve ücretlendirme
-7. Şirket bilgileri (yasal metinler için zorunlu)
+| Konu | Nereden girilir |
+|---|---|
+| Adet kademeleri ve birim fiyatlar | Yönetim › Fiyatlar |
+| Tek/çift kanca, tek/çift yüz fiyat farkı | Yönetim › Fiyatlar (seçenek farkları) |
+| Hangi ip genişlikleri satılacak | Yönetim › Seçenekler › İp Genişliği |
+| Sublimasyon / serigrafi | Yönetim › Seçenekler › Baskı Tekniği |
+| Aksesuar listesi ve ücretleri | Yönetim › Seçenekler › Aksesuar |
+| Yaka poşeti ücreti | Yönetim › Seçenekler › Yaka Poşeti |
+| Üretim süresi, ekspres, revizyon hakkı | Yönetim › Ayarlar |
+| Kargo firması ve ücret kademeleri | Yönetim › Ayarlar |
+| Havale hesapları (IBAN) | Yönetim › Ayarlar |
+| Şirket ünvanı, vergi, adres, WhatsApp | Yönetim › Ayarlar |
+| Yasal metinler | Yönetim › İçerik › Yasal Metinler |
+| SSS | Yönetim › İçerik › Sık Sorulan Sorular |
+| Şablon ve örnek dosyalar | Yönetim › İçerik › Şablon & Örnek Dosyalar |
+| Yeni ürün / ölçü değişikliği | Yönetim › Ürünler |
 
-Bunlar gelmeden site fiyat göstermiyor ve teslim süresi vaat etmiyor —
-eksik veriyle yanlış bilgi vermek yerine ilgili alan sessiz kalıyor.
+Veri girilene kadar site o alanı **hiç göstermiyor**: fiyat yoksa "Teklif alın",
+üretim süresi yoksa teslim vaadi yok, yasal metin boşsa sayfa yayınlanmıyor.
+Eksik veriyle yanlış bilgi vermektense sessiz kalmak doğru.

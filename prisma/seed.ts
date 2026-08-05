@@ -45,7 +45,8 @@ async function seedOptions() {
       code: "print_side",
       label: "Baskı Yüzü",
       inputType: "SELECT" as const,
-      helpText: "Çift yüz baskıda tasarım ipin her iki yüzüne uygulanır.",
+      // Bu grup hem yaka ipinde hem kartta kullanılıyor; metin ürün tipinden bağımsız olmalı
+      helpText: "Çift yüz baskıda tasarım ürünün her iki yüzüne uygulanır.",
       sortOrder: 20,
       values: [
         { code: "single", label: "Tek yüz", sortOrder: 1, isDefault: true },
@@ -215,11 +216,11 @@ async function seedSettings() {
     { key: "min_order_quantity", value: 50, label: "Minimum sipariş adedi" },
     { key: "production_days", value: null, label: "Standart üretim süresi (iş günü)" },
     { key: "express_production_days", value: null, label: "Ekspres üretim süresi (iş günü)" },
-    { key: "shipping_flat_fee", value: null, label: "Sabit kargo ücreti (₺)" },
-    { key: "free_shipping_threshold", value: null, label: "Ücretsiz kargo alt limiti (₺)" },
     { key: "shipping_carrier", value: null, label: "Anlaşmalı kargo firması" },
+    { key: "shipping_note", value: null, label: "Kargo açıklaması (sitede gösterilir)" },
     { key: "bank_transfer_enabled", value: true, label: "Havale/EFT ile ödeme açık" },
-    { key: "bank_accounts", value: [], label: "Havale hesapları" },
+    { key: "moka_enabled", value: false, label: "Kredi kartı (Moka) ile ödeme açık" },
+    { key: "moka_installments", value: null, label: "Azami taksit sayısı" },
     { key: "proof_required", value: true, label: "Baskı öncesi dijital onay zorunlu" },
     { key: "proof_expiry_days", value: 7, label: "Onay bekleme süresi (gün)" },
     { key: "included_revisions", value: 2, label: "Tasarım hizmetinde dahil revizyon" },
@@ -240,6 +241,25 @@ async function seedSettings() {
         value: setting.value as never,
         label: setting.label,
       },
+    });
+  }
+}
+
+/// Yasal sayfalar boş içerikle oluşturulur; metin gelince panelden doldurulur.
+/// Boş sayfa sitede yayınlanmaz (isActive false).
+async function seedSitePages() {
+  const pages = [
+    { slug: "mesafeli-satis-sozlesmesi", title: "Mesafeli Satış Sözleşmesi" },
+    { slug: "kvkk-aydinlatma-metni", title: "KVKK Aydınlatma Metni" },
+    { slug: "iade-ve-iptal-kosullari", title: "İade ve İptal Koşulları" },
+    { slug: "gizlilik-politikasi", title: "Gizlilik Politikası" },
+  ];
+
+  for (const page of pages) {
+    await prisma.sitePage.upsert({
+      where: { slug: page.slug },
+      update: {},
+      create: { slug: page.slug, title: page.title, content: "", isActive: false },
     });
   }
 }
@@ -338,6 +358,9 @@ async function main() {
 
   await seedSettings();
   console.log("  ayarlar hazır");
+
+  await seedSitePages();
+  console.log("  yasal sayfa taslakları hazır");
 
   await seedAdmin();
 }

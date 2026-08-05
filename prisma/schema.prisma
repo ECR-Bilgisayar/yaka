@@ -618,10 +618,73 @@ model DownloadableFile {
   createdAt DateTime @default(now())
 }
 
-/// Admin panelinden yönetilen site ayarları (KDV oranı, kargo kuralı, üretim süresi…)
+/// Admin panelinden yönetilen site ayarları (KDV oranı, üretim süresi…)
 model Setting {
   key       String   @id
   value     Json
   label     String?
   updatedAt DateTime @updatedAt
+}
+
+/// Havale/EFT için yayınlanan banka hesapları. Ayar JSON'u yerine ayrı model:
+/// muhasebe hesap ekleyip çıkarırken serbest metin düzenlemesin.
+model BankAccount {
+  id            String  @id @default(cuid())
+  bankName      String
+  branch        String?
+  accountHolder String
+  iban          String
+  currency      String  @default("TRY")
+  isActive      Boolean @default(true)
+  sortOrder     Int     @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// Kargo ücreti kuralları. Sipariş ara toplamına göre kademeli;
+/// hiç kural yoksa kargo ücretsiz kabul edilir.
+model ShippingRate {
+  id    String @id @default(cuid())
+  label String
+
+  /// Bu ara toplamdan itibaren geçerli (₺, KDV hariç)
+  minSubtotal Decimal  @default(0) @db.Decimal(12, 2)
+  /// null = üst sınırsız
+  maxSubtotal Decimal? @db.Decimal(12, 2)
+  fee         Decimal  @default(0) @db.Decimal(10, 2)
+
+  /// Sadece belirli illere uygulanıyorsa (boş = tüm Türkiye)
+  cities   String[] @default([])
+  isActive Boolean  @default(true)
+  sortOrder Int     @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// Sık sorulan sorular — ana sayfa ve ürün sayfasında gösterilir
+model Faq {
+  id        String  @id @default(cuid())
+  question  String
+  answer    String  @db.Text
+  category  String? // "Sipariş", "Tasarım", "Kargo"
+  isActive  Boolean @default(true)
+  sortOrder Int     @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// Yasal ve bilgilendirme sayfaları (mesafeli satış, KVKK, iade koşulları).
+/// İçerik panelden düzenlenir; metin avukattan gelince kopyalanır.
+model SitePage {
+  id       String  @id @default(cuid())
+  slug     String  @unique // "mesafeli-satis-sozlesmesi"
+  title    String
+  content  String  @db.Text
+  isActive Boolean @default(true)
+
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
 }

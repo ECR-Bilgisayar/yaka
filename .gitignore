@@ -44,3 +44,6 @@ next-env.d.ts
 
 # prisma
 /src/generated
+
+# yerel dosya deposu (S3 bilgileri girilene kadar)
+/.data

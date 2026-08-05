@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { SettingsForm, type SettingRow } from "./_components/settings-form";
+import { CommerceManager } from "./_components/commerce-manager";
 
 export const metadata = { title: "Ayarlar" };
 
@@ -22,11 +23,12 @@ const GROUPS: Array<{ title: string; hint?: string; keys: string[] }> = [
   },
   {
     title: "Kargo",
-    keys: ["shipping_carrier", "shipping_flat_fee", "free_shipping_threshold"],
+    hint: "Ücret kademeleri aşağıdaki Kargo ücretleri bölümünden yönetilir.",
+    keys: ["shipping_carrier", "shipping_note"],
   },
   {
     title: "Ödeme",
-    keys: ["bank_transfer_enabled"],
+    keys: ["bank_transfer_enabled", "moka_enabled", "moka_installments"],
   },
   {
     title: "Şirket & iletişim",
@@ -42,7 +44,11 @@ const GROUPS: Array<{ title: string; hint?: string; keys: string[] }> = [
 ];
 
 export default async function SettingsPage() {
-  const settings = await prisma.setting.findMany();
+  const [settings, accounts, rates] = await Promise.all([
+    prisma.setting.findMany(),
+    prisma.bankAccount.findMany({ orderBy: { sortOrder: "asc" } }),
+    prisma.shippingRate.findMany({ orderBy: { minSubtotal: "asc" } }),
+  ]);
   const byKey = new Map(settings.map((setting) => [setting.key, setting]));
 
   const groups = GROUPS.map((group) => ({
@@ -72,6 +78,28 @@ export default async function SettingsPage() {
       </header>
 
       <SettingsForm groups={groups} />
+
+      <CommerceManager
+        accounts={accounts.map((account) => ({
+          id: account.id,
+          bankName: account.bankName,
+          branch: account.branch,
+          accountHolder: account.accountHolder,
+          iban: account.iban,
+          currency: account.currency,
+          isActive: account.isActive,
+          sortOrder: account.sortOrder,
+        }))}
+        rates={rates.map((rate) => ({
+          id: rate.id,
+          label: rate.label,
+          minSubtotal: Number(rate.minSubtotal),
+          maxSubtotal: rate.maxSubtotal === null ? null : Number(rate.maxSubtotal),
+          fee: Number(rate.fee),
+          isActive: rate.isActive,
+          sortOrder: rate.sortOrder,
+        }))}
+      />
     </div>
   );
 }
