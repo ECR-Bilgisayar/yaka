@@ -114,3 +114,4 @@ Vercel + Neon + Supabase Storage adımları için [YAYIN.md](YAYIN.md).
 - [ ] Ürün görseli yükleme ekranı
 - [ ] E-posta bildirimleri, e-fatura entegrasyonu
 - [ ] Çerez bildirimi
+# yaka
