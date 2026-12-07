@@ -18,7 +18,7 @@ import { ReorderButton } from "../_components/reorder-button";
 import { TransferForm } from "./_components/transfer-form";
 import { ProofReview } from "./_components/proof-review";
 import { TermsAcceptance } from "./_components/terms-acceptance";
-import { currentTerms, requiresTermsAcceptance } from "@/lib/terms";
+import { currentTerms } from "@/lib/terms";
 
 type SelectedOption = { optionLabel: string; valueLabel: string };
 type AddressSnapshot = {
@@ -50,9 +50,7 @@ export default async function CustomerOrderPage({
         include: { upload: { select: { url: true, mimeType: true, originalName: true } } },
       },
       transferNote: { orderBy: { createdAt: "desc" } },
-      user: {
-        select: { name: true, accountType: true, company: { select: { companyName: true } } },
-      },
+      user: { select: { name: true, company: { select: { companyName: true } } } },
     },
   });
 
@@ -69,8 +67,7 @@ export default async function CustomerOrderPage({
   const olderProofs = awaitingProofAnswer ? order.proofs.slice(1) : order.proofs;
 
   // Tekliften açılan siparişte sözleşme onayı gelmeden ödeme ve baskı onayı yok
-  // (yalnızca bireysel hesaplarda — bkz. requiresTermsAcceptance)
-  const needsTerms = requiresTermsAcceptance(order);
+  const needsTerms = !order.termsAcceptedAt && !isCancelled;
   const terms = needsTerms ? await currentTerms() : null;
   const showPayment = canDeclareTransfer(order) && !needsTerms;
   const pendingNotice = order.transferNote.find((notice) => notice.status === "DECLARED");

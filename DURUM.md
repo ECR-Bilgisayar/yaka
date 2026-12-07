@@ -20,7 +20,7 @@ claude/faz1-marka-seo-eposta → claude/faz2-siparis-akisi → claude/faz2b-tekl
 → claude/faz3-seo-sayfalari → claude/teklif-siparis → claude/onay-hatirlatma
 → claude/onay-ikinci-hatirlatma → claude/onay-hatirlatma-ayar
 → claude/ana-sayfa-revizyon → claude/durum-lint
-→ claude/mesafeli-satis-onayi → claude/mesafeli-satis-bireysel   (en güncel)
+→ claude/mesafeli-satis-onayi   (en güncel)
 ```
 
 Yeni paket eklendi (`nodemailer`): yayın ortamında `pnpm install`.
@@ -110,8 +110,8 @@ Sepet → Sipariş (havale) → Havale bildirimi (+dekont) → Yönetici onayı
 - **Teklifi siparişe çevir**: kalemler, seçenekler, pazarlıklı fiyat, kargo,
   adres. Talep eden kayıtlı değilse hesap açılır, 7 gün geçerli "şifreni belirle"
   bağlantısı gider. Teklif siparişe bağlanır, iki kez çevrilemez
-- **Mesafeli satış onayı:** tekliften açılan siparişte **bireysel** müşteri sipariş
-  sayfasında sözleşmeyi onaylar (kurumsal hesapta istenmez, panelde "Gerekmiyor"); onay olmadan havale bildirimi ve baskı onayı yapılamaz
+- **Mesafeli satış onayı:** tekliften açılan siparişte müşteri sipariş sayfasında
+  sözleşmeyi onaylar; onay olmadan havale bildirimi ve baskı onayı yapılamaz
   (sunucu da reddeder). Sitedeki siparişlerde onay ödeme adımında verilir.
   Her iki durumda onay tarihi ve sözleşme sürümü siparişe yazılır
 

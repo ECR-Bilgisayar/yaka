@@ -12,7 +12,6 @@ import {
 } from "@/lib/order-status";
 import { PROOF_SENDABLE, SHIPPABLE, isPastDeadline } from "@/lib/order-workflow";
 import { loadSettings, readText } from "@/lib/settings";
-import { requiresTermsAcceptance } from "@/lib/terms";
 import { StatusControl } from "./_components/status-control";
 import { AdminNoteBox } from "./_components/admin-note-box";
 import { TransferPanel } from "./_components/transfer-panel";
@@ -261,10 +260,6 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
                   {order.termsAcceptedAt ? (
                     <span className="text-sage-600">
                       Onaylandı · {order.termsAcceptedAt.toLocaleString("tr-TR")}
-                    </span>
-                  ) : !requiresTermsAcceptance(order) ? (
-                    <span className="text-ink-muted">
-                      {order.status === "CANCELLED" ? "—" : "Gerekmiyor (kurumsal hesap)"}
                     </span>
                   ) : (
                     <span className="text-amber-line">
