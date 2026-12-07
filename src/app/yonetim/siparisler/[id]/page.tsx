@@ -18,6 +18,8 @@ import { AdminNoteBox } from "./_components/admin-note-box";
 import { TransferPanel } from "./_components/transfer-panel";
 import { ProofPanel } from "./_components/proof-panel";
 import { ShipmentPanel } from "./_components/shipment-panel";
+import { InvoicePanel } from "./_components/invoice-panel";
+import { trToday } from "@/lib/reports";
 
 type SelectedOption = {
   optionLabel: string;
@@ -38,6 +40,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
       shipments: { orderBy: { createdAt: "desc" } },
       transferNote: { orderBy: { createdAt: "desc" } },
       quote: { select: { id: true, createdAt: true } },
+      invoices: { orderBy: { issuedAt: "asc" }, include: { upload: true } },
     },
   });
 
@@ -239,6 +242,26 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
               shippedAt: shipment.shippedAt?.toLocaleString("tr-TR") ?? null,
             }))}
           />
+
+          {order.status !== "DRAFT" && (
+            <InvoicePanel
+              orderId={order.id}
+              today={trToday()}
+              invoices={order.invoices.map((invoice) => ({
+                id: invoice.id,
+                number: invoice.number,
+                issuedAt: invoice.issuedAt.toLocaleDateString("tr-TR", {
+                  timeZone: "Europe/Istanbul",
+                }),
+                note: invoice.note,
+                fileUrl: invoice.upload.url,
+                fileName: invoice.upload.originalName,
+                emailedAt:
+                  invoice.emailedAt?.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" }) ??
+                  null,
+              }))}
+            />
+          )}
 
           <section className="panel px-4 py-4">
             <h2 className="mb-3 text-base font-semibold">Müşteri</h2>

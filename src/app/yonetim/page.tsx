@@ -6,54 +6,66 @@ import { ORDER_STATUS_META, orderStatusBadgeClass } from "@/lib/order-status";
 import { overdueProofFilter } from "@/lib/order-workflow";
 
 export default async function AdminDashboard() {
-  const [openOrders, awaitingProof, inProduction, newQuotes, missingPrices, recent, todo] =
-    await Promise.all([
-      prisma.order.count({
-        where: { status: { notIn: ["DELIVERED", "CANCELLED", "DRAFT"] } },
-      }),
-      prisma.order.count({ where: { status: "PROOF_SENT" } }),
-      prisma.order.count({ where: { status: "IN_PRODUCTION" } }),
-      prisma.quoteRequest.count({ where: { status: "NEW" } }),
-      prisma.priceTier.count({ where: { unitPrice: 0 } }),
-      prisma.order.findMany({
-        take: 8,
-        orderBy: { createdAt: "desc" },
-        select: {
-          id: true,
-          orderNumber: true,
-          status: true,
-          grandTotal: true,
-          createdAt: true,
-          contactName: true,
-          user: { select: { name: true, company: { select: { companyName: true } } } },
-        },
-      }),
-      // Bizden bir adım bekleyen siparişler
-      prisma.order.findMany({
-        where: {
-          OR: [
-            { transferNote: { some: { status: "DECLARED" } } },
-            overdueProofFilter(),
-            {
-              status: {
-                in: ["PAYMENT_RECEIVED", "PROOF_PENDING", "REVISION_REQUESTED", "PROOF_APPROVED"],
-              },
+  const [
+    openOrders,
+    awaitingProof,
+    inProduction,
+    newQuotes,
+    missingPrices,
+    recent,
+    todo,
+    withoutInvoice,
+  ] = await Promise.all([
+    prisma.order.count({
+      where: { status: { notIn: ["DELIVERED", "CANCELLED", "DRAFT"] } },
+    }),
+    prisma.order.count({ where: { status: "PROOF_SENT" } }),
+    prisma.order.count({ where: { status: "IN_PRODUCTION" } }),
+    prisma.quoteRequest.count({ where: { status: "NEW" } }),
+    prisma.priceTier.count({ where: { unitPrice: 0 } }),
+    prisma.order.findMany({
+      take: 8,
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        orderNumber: true,
+        status: true,
+        grandTotal: true,
+        createdAt: true,
+        contactName: true,
+        user: { select: { name: true, company: { select: { companyName: true } } } },
+      },
+    }),
+    // Bizden bir adım bekleyen siparişler
+    prisma.order.findMany({
+      where: {
+        OR: [
+          { transferNote: { some: { status: "DECLARED" } } },
+          overdueProofFilter(),
+          {
+            status: {
+              in: ["PAYMENT_RECEIVED", "PROOF_PENDING", "REVISION_REQUESTED", "PROOF_APPROVED"],
             },
-          ],
-        },
-        orderBy: { updatedAt: "asc" },
-        take: 20,
-        select: {
-          id: true,
-          orderNumber: true,
-          status: true,
-          updatedAt: true,
-          contactName: true,
-          transferNote: { where: { status: "DECLARED" }, select: { id: true }, take: 1 },
-          user: { select: { name: true, company: { select: { companyName: true } } } },
-        },
-      }),
-    ]);
+          },
+        ],
+      },
+      orderBy: { updatedAt: "asc" },
+      take: 20,
+      select: {
+        id: true,
+        orderNumber: true,
+        status: true,
+        updatedAt: true,
+        contactName: true,
+        transferNote: { where: { status: "DECLARED" }, select: { id: true }, take: 1 },
+        user: { select: { name: true, company: { select: { companyName: true } } } },
+      },
+    }),
+    // Ödemesi alınmış ama faturası yüklenmemiş (DIA'dan kesilip eklenecek)
+    prisma.order.count({
+      where: { paidAt: { not: null }, status: { not: "CANCELLED" }, invoices: { none: {} } },
+    }),
+  ]);
 
   /** Siparişte bizden beklenen iş */
   function nextAction(order: (typeof todo)[number]) {
@@ -96,6 +108,20 @@ export default async function AdminDashboard() {
               Fiyatları gir
             </Link>
           </p>
+        </div>
+      )}
+
+      {withoutInvoice > 0 && (
+        <div className="panel flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+          <p className="text-ink-soft text-sm">
+            Ödemesi alınan {withoutInvoice} siparişin faturası henüz yüklenmedi.
+          </p>
+          <Link
+            href="/yonetim/siparisler?durum=faturasiz"
+            className="text-flame-600 text-sm font-medium"
+          >
+            Listele →
+          </Link>
         </div>
       )}
 

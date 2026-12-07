@@ -20,7 +20,7 @@ export function formatBytes(bytes: number) {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
-type UploadKindName = "DESIGN" | "TEMPLATE" | "SAMPLE" | "PROOF" | "RECEIPT" | "OTHER";
+type UploadKindName = "DESIGN" | "TEMPLATE" | "SAMPLE" | "PROOF" | "RECEIPT" | "OTHER" | "INVOICE";
 
 class UploadError extends Error {}
 

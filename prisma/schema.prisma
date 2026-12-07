@@ -280,6 +280,7 @@ enum UploadKind {
   TEMPLATE // indirilebilir şablon
   SAMPLE // örnek tasarım
   OTHER
+  INVOICE // bizim kestiğimiz fatura (DIA'dan PDF/XML)
 }
 
 model Upload {
@@ -305,6 +306,7 @@ model Upload {
   cartItems  CartItem[]
   orderItems OrderItem[]
   proofs     Proof[]
+  invoices   Invoice[]
 
   createdAt DateTime @default(now())
 
@@ -470,6 +472,8 @@ model Order {
   quote        QuoteRequest?
   /// Terk edilen sepet hatırlatmasından sonra verildiyse o hatırlatma
   cartReminder CartReminder?
+  /// Muhasebe programında (DIA) kesilip yüklenen faturalar
+  invoices     Invoice[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -662,6 +666,32 @@ model QuoteRequest {
   updatedAt DateTime @updatedAt
 
   @@index([status, createdAt])
+}
+
+/// Siparişin faturası. Faturalar muhasebe programında (DIA) kesilir; PDF'i
+/// buraya yüklenir, müşteri sipariş sayfasından indirir. Bir siparişte birden
+/// fazla olabilir (ör. iade faturası). E-fatura entegrasyonu yok.
+model Invoice {
+  id      String @id @default(cuid())
+  orderId String
+  order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  uploadId String
+  upload   Upload @relation(fields: [uploadId], references: [id])
+
+  /// Fatura numarası (ör. ECR2026000000123)
+  number   String
+  issuedAt DateTime
+  /// Müşteriye görünen kısa açıklama (ör. "İade faturası")
+  note     String?
+
+  /// Müşteriye e-postayla gönderildiyse zamanı
+  emailedAt DateTime?
+  createdById String?
+
+  createdAt DateTime @default(now())
+
+  @@index([orderId])
 }
 
 /// Mesafeli satış sözleşmesinin onaylanan hali. Panelden metin değişse de

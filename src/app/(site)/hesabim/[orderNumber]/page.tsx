@@ -46,6 +46,16 @@ export default async function CustomerOrderPage({
       items: { include: { product: { select: { kind: true, slug: true } }, designUpload: true } },
       events: { where: { isPublic: true }, orderBy: { createdAt: "desc" } },
       shipments: { orderBy: { createdAt: "desc" } },
+      invoices: {
+        orderBy: { issuedAt: "asc" },
+        select: {
+          id: true,
+          number: true,
+          issuedAt: true,
+          note: true,
+          upload: { select: { url: true } },
+        },
+      },
       proofs: {
         orderBy: { version: "desc" },
         include: { upload: { select: { url: true, mimeType: true, originalName: true } } },
@@ -412,6 +422,35 @@ export default async function CustomerOrderPage({
                 )}
               </p>
             ))}
+          </section>
+        )}
+
+        {order.invoices.length > 0 && (
+          <section className="panel scroll-mt-24 px-5 py-5" id="faturalar">
+            <h3 className="text-lg">{order.invoices.length > 1 ? "Faturalar" : "Fatura"}</h3>
+            <ul className="mt-2 space-y-1.5 text-sm">
+              {order.invoices.map((invoice) => (
+                <li
+                  key={invoice.id}
+                  className="flex flex-wrap items-baseline justify-between gap-2"
+                >
+                  <span className="text-ink-soft">
+                    <span className="spec">{invoice.number}</span>
+                    {" · "}
+                    {invoice.issuedAt.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" })}
+                    {invoice.note && ` · ${invoice.note}`}
+                  </span>
+                  <a
+                    href={invoice.upload.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-flame-600 underline"
+                  >
+                    İndir
+                  </a>
+                </li>
+              ))}
+            </ul>
           </section>
         )}
       </div>

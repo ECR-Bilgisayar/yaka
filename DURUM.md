@@ -23,7 +23,8 @@ claude/faz1-marka-seo-eposta → claude/faz2-siparis-akisi → claude/faz2b-tekl
 → claude/mesafeli-satis-onayi → claude/mesafeli-satis-bireysel (geri alındı)
 → claude/kurumsal-fatura → claude/istek-siniri → claude/hesap-bilgileri
 → claude/testler → claude/raporlar → claude/sepet-hatirlatma-kaydi
-→ claude/sozlesme-arsivi → claude/kvkk-hesap → claude/e2e-testler   (en güncel)
+→ claude/sozlesme-arsivi → claude/kvkk-hesap → claude/e2e-testler
+→ claude/fatura-yukleme   (en güncel)
 ```
 
 Yeni paket eklendi (`nodemailer`): yayın ortamında `pnpm install`.
@@ -45,6 +46,7 @@ Yeni paket eklendi (`nodemailer`): yayın ortamında `pnpm install`.
 | `2026-12-07_z3_sepet_hatirlatma_kaydi.sql` | `CartReminder` tablosu (gönderilen sepet hatırlatmaları ve sonuçları) |
 | `2026-12-07_z4_sozlesme_arsivi.sql` | `TermsSnapshot` tablosu + `Order.termsSnapshotId` (onaylanan sözleşme metninin arşivi) |
 | `2026-12-07_z5_hesap_kapatma.sql` | `User.deletedAt` (KVKK hesap kapatma) |
+| `2026-12-07_z6_fatura.sql` | `Invoice` tablosu + dosya türü `INVOICE` (DIA'dan kesilen faturaların yüklenmesi) |
 
 - Hepsi tekrar çalıştırılabilir; var olan veriye dokunmaz.
 - Tablo/kolon değişiklikleri `prisma/migrations/` altında da var ve
@@ -126,6 +128,14 @@ Sepet → Sipariş (havale) → Havale bildirimi (+dekont) → Yönetici onayı
   sözleşmeyi onaylar; onay olmadan havale bildirimi ve baskı onayı yapılamaz
   (sunucu da reddeder). Sitedeki siparişlerde onay ödeme adımında verilir.
   Her iki durumda onay tarihi ve sözleşme sürümü siparişe yazılır
+- **Fatura (DIA'dan):** faturalar muhasebe programında kesilir, e-fatura
+  entegrasyonu yok. Sipariş detayındaki "Fatura" panelinden PDF (ya da XML)
+  yüklenir, fatura no ve tarihi girilir; istenirse müşteriye dosya ekli e-posta
+  gider. Bir siparişe birden fazla fatura eklenebilir (ör. iade faturası),
+  yanlış yüklenen kaldırılabilir. Müşteri sipariş sayfasındaki "Fatura"
+  bölümünden indirir; dosyayı yalnızca siparişin sahibi ve yönetici açabilir.
+  Genel bakışta "ödemesi alınan N siparişin faturası yüklenmedi" uyarısı,
+  sipariş listesinde "Faturası yüklenmemiş" filtresi var
 - **KVKK — Hesap bilgileri › Verileriniz:** "Verilerimi indir" hesap, firma,
   adres, sepet, sipariş (müşteriye görünen geçmişiyle), teklif talebi ve yüklenen
   dosya listesini JSON olarak verir. "Hesabımı kapat" şifre + onayla: ad,
@@ -249,7 +259,6 @@ AWAITING_PAYMENT → PAYMENT_RECEIVED → PROOF_PENDING → PROOF_SENT
 | Konu | Bekleyen |
 |---|---|
 | Online ödeme (Moka) | Hesap bilgileri. Veri modeli hazır (`Payment`); havale akışı bozulmadan eklenecek |
-| E-fatura | Sağlayıcı seçimi (Paraşüt / Logo / …) |
 | Sepet hatırlatma — bireysel müşteriler | 6563 kapsamında onay gerekip gerekmediği (hukuk) |
 | Fuar açılış sayfası | "Etkinlikten en az iki hafta önce sipariş verin" önerisi gerçek süreyle uyumlu mu? |
 | BRIEF'teki açık sorular | Aksesuar listesi, yaka poşeti ücreti, ekspres üretim, numune vb. — hepsi panelden girilir, kod gerekmez |
@@ -267,8 +276,8 @@ AWAITING_PAYMENT → PAYMENT_RECEIVED → PROOF_PENDING → PROOF_SENT
   veritabanı ister; `DATABASE_URL` yoksa atlanır.
 - **Uçtan uca testler:** `pnpm test:e2e` (Playwright, `e2e/` klasörü). Ayrı bir
   test veritabanı ister (`E2E_DATABASE_URL`, adında "test" geçmeli; her
-  çalıştırmada sıfırlanır). 16 senaryo: sipariş → havale bildirimi → yönetici
-  onayı → baskı onay görseli → müşteri onayı → kargo; teklif → siparişe çevirme →
+  çalıştırmada sıfırlanır). 17 senaryo: sipariş → havale bildirimi → yönetici
+  onayı → baskı onay görseli → müşteri onayı → kargo → fatura yükleme; teklif → siparişe çevirme →
   davet e-postası → şifre belirleme → fatura bilgisi + sözleşme onayı; kayıt, bot
   tuzağı, verilerimi indir, hesabımı kapat; sepet hatırlatması (görev, dönüş,
   sipariş bağlantısı); yönetim paneli erişimi, raporlar ve CSV. E-postalar sahte

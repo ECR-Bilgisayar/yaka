@@ -31,17 +31,21 @@ export async function GET(_request: Request, { params }: { params: Promise<{ key
     const isOwner = user && upload.uploadedById === user.id;
     const isAdmin = user?.role === "ADMIN";
 
-    // Onay görselini yönetici yükler; siparişin sahibi de görebilmeli
-    const isProofRecipient =
+    // Onay görselini ve faturayı yönetici yükler; siparişin sahibi de görebilmeli
+    const isRecipient =
       !isOwner &&
       !isAdmin &&
       user &&
-      upload.kind === "PROOF" &&
-      (await prisma.proof.count({
-        where: { uploadId: upload.id, order: { userId: user.id } },
-      })) > 0;
+      ((upload.kind === "PROOF" &&
+        (await prisma.proof.count({
+          where: { uploadId: upload.id, order: { userId: user.id } },
+        })) > 0) ||
+        (upload.kind === "INVOICE" &&
+          (await prisma.invoice.count({
+            where: { uploadId: upload.id, order: { userId: user.id } },
+          })) > 0));
 
-    if (!isOwner && !isAdmin && !isProofRecipient) {
+    if (!isOwner && !isAdmin && !isRecipient) {
       return NextResponse.json({ error: "Bu dosyaya erişim yetkiniz yok." }, { status: 403 });
     }
   }

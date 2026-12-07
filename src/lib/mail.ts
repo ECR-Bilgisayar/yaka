@@ -53,7 +53,7 @@ export type MailMessage = {
    */
   unsubscribe?: { pageUrl: string; oneClickUrl: string };
   /** Dosya ekleri (ör. onaylanan sözleşme) */
-  attachments?: Array<{ filename: string; content: string; contentType: string }>;
+  attachments?: Array<{ filename: string; content: string | Buffer; contentType: string }>;
 };
 
 export async function sendMail(message: MailMessage): Promise<boolean> {

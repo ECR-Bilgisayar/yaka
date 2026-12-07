@@ -5,8 +5,10 @@ import { buildStorageKey, fileUrl } from "@/lib/storage";
 import {
   ACCEPTED_DESIGN_TYPES,
   ACCEPTED_IMAGE_TYPES,
+  ACCEPTED_INVOICE_TYPES,
   MAX_DESIGN_SIZE_BYTES,
   MAX_IMAGE_SIZE_BYTES,
+  MAX_INVOICE_SIZE_BYTES,
 } from "@/lib/storage-constants";
 import { readImageInfo, MIN_PRINT_DPI } from "@/lib/image-info";
 import type { UploadKind } from "@/generated/prisma/enums";
@@ -17,10 +19,18 @@ import type { UploadKind } from "@/generated/prisma/enums";
  * kontrollerden geçer.
  */
 
-export const UPLOAD_KINDS = ["DESIGN", "PROOF", "RECEIPT", "TEMPLATE", "SAMPLE", "OTHER"] as const;
+export const UPLOAD_KINDS = [
+  "DESIGN",
+  "PROOF",
+  "RECEIPT",
+  "TEMPLATE",
+  "SAMPLE",
+  "OTHER",
+  "INVOICE",
+] as const;
 
 /** Sadece yöneticinin yükleyebileceği türler */
-const ADMIN_ONLY: UploadKind[] = ["TEMPLATE", "SAMPLE", "PROOF"];
+const ADMIN_ONLY: UploadKind[] = ["TEMPLATE", "SAMPLE", "PROOF", "INVOICE"];
 
 const KIND_PREFIX: Record<UploadKind, string> = {
   DESIGN: "tasarim",
@@ -29,6 +39,7 @@ const KIND_PREFIX: Record<UploadKind, string> = {
   TEMPLATE: "sablon",
   SAMPLE: "ornek",
   OTHER: "diger",
+  INVOICE: "fatura",
 };
 
 /** Herkese açık servis edilen türler (şablon, örnek ve ürün görselleri) */
@@ -56,10 +67,18 @@ export function checkUpload(params: {
   }
 
   const isImageKind = PUBLIC_UPLOAD_KINDS.includes(kind);
-  const accepted: readonly string[] = isImageKind
-    ? [...ACCEPTED_IMAGE_TYPES, ...ACCEPTED_DESIGN_TYPES]
-    : ACCEPTED_DESIGN_TYPES;
-  const maxSize = isImageKind ? MAX_IMAGE_SIZE_BYTES : MAX_DESIGN_SIZE_BYTES;
+  const accepted: readonly string[] =
+    kind === "INVOICE"
+      ? ACCEPTED_INVOICE_TYPES
+      : isImageKind
+        ? [...ACCEPTED_IMAGE_TYPES, ...ACCEPTED_DESIGN_TYPES]
+        : ACCEPTED_DESIGN_TYPES;
+  const maxSize =
+    kind === "INVOICE"
+      ? MAX_INVOICE_SIZE_BYTES
+      : isImageKind
+        ? MAX_IMAGE_SIZE_BYTES
+        : MAX_DESIGN_SIZE_BYTES;
 
   if (!accepted.includes(mimeType)) {
     return {

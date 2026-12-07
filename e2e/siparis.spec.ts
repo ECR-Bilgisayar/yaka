@@ -100,3 +100,42 @@ test("kargo bilgisi girilir, müşteri takip eder", async ({ browser }) => {
   const adminView = await admin.request.get(`/hesabim/${orderNumber}/sozlesme`);
   expect(adminView.status()).toBe(404);
 });
+
+test("fatura yüklenir; müşteri e-postayla alır ve sipariş sayfasından indirir", async ({
+  browser,
+}) => {
+  const admin = await pageAs(browser, adminState);
+  await admin.goto("/yonetim");
+  await expect(admin.locator("text=faturası henüz yüklenmedi")).toBeVisible();
+
+  await admin.goto(`/yonetim/siparisler/${await orderId(orderNumber)}`);
+  const panel = admin.locator("#fatura");
+  await panel.locator("input[type=file]").setInputFiles({
+    name: "fatura-E2E2026000001.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.4\n% E2E fatura\n%%EOF\n"),
+  });
+  await expect(panel.locator("text=fatura-E2E2026000001.pdf")).toBeVisible();
+  await panel.locator("#invoice-number").fill("E2E2026000001");
+  await panel.locator("button:has-text('Faturayı ekle')").click();
+  await expect(panel.locator("a", { hasText: "E2E2026000001" })).toBeVisible();
+
+  const mail = await waitForMail(
+    (m) => m.to.includes(E2E.customer.email) && m.subject.includes("Faturanız"),
+  );
+  expect(mail.attachments.map((a) => a.filename)).toContain("fatura-E2E2026000001.pdf");
+  await expect(panel.locator("text=E-postayla gönderildi")).toBeVisible({ timeout: 20_000 });
+
+  const customer = await pageAs(browser, customerState);
+  await customer.goto(`/hesabim/${orderNumber}`);
+  const invoices = customer.locator("#faturalar");
+  await expect(invoices).toContainText("E2E2026000001");
+  const href = await invoices.locator("a", { hasText: "İndir" }).getAttribute("href");
+  const file = await customer.request.get(href!);
+  expect(file.status()).toBe(200);
+  expect((await file.body()).toString()).toContain("%PDF");
+
+  // Başkası indiremez
+  const stranger = await browser.newContext({ baseURL: E2E.baseURL });
+  expect((await stranger.request.get(href!)).status()).toBe(403);
+});

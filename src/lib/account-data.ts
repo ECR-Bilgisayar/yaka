@@ -110,6 +110,7 @@ export async function exportAccountData(userId: string) {
             },
           },
           shipments: { select: { carrier: true, trackingNumber: true, shippedAt: true } },
+          invoices: { select: { number: true, issuedAt: true, note: true } },
           proofs: { select: { version: true, status: true, customerNote: true, sentAt: true } },
         },
       },

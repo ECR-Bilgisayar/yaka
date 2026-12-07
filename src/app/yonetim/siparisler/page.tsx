@@ -7,6 +7,12 @@ import type { OrderStatus } from "@/generated/prisma/enums";
 
 export const metadata = { title: "Siparişler" };
 
+const WITHOUT_INVOICE = {
+  paidAt: { not: null },
+  status: { not: "CANCELLED" as const },
+  invoices: { none: {} },
+};
+
 const FILTERS: Array<{ value: string; label: string }> = [
   { value: "", label: "Tümü" },
   { value: "AWAITING_PAYMENT", label: "Ödeme bekliyor" },
@@ -14,6 +20,7 @@ const FILTERS: Array<{ value: string; label: string }> = [
   { value: "IN_PRODUCTION", label: "Üretimde" },
   { value: "SHIPPED", label: "Kargoda" },
   { value: "DELIVERED", label: "Teslim edildi" },
+  { value: "faturasiz", label: "Faturası yüklenmemiş" },
 ];
 
 export default async function OrdersPage({
@@ -23,11 +30,14 @@ export default async function OrdersPage({
 }) {
   const params = await searchParams;
   const status = params.durum as OrderStatus | undefined;
+  // Ödemesi alınmış, iptal edilmemiş ama faturası henüz yüklenmemiş siparişler
+  const withoutInvoice = params.durum === "faturasiz";
   const query = params.ara?.trim();
 
   const orders = await prisma.order.findMany({
     where: {
       ...(status && status in ORDER_STATUS_META ? { status } : {}),
+      ...(withoutInvoice ? WITHOUT_INVOICE : {}),
       ...(query
         ? {
             OR: [
@@ -70,7 +80,9 @@ export default async function OrdersPage({
       <div className="flex flex-wrap items-center gap-2">
         {FILTERS.map((filter) => {
           const active = (params.durum ?? "") === filter.value;
-          const href = filter.value ? `/yonetim/siparisler?durum=${filter.value}` : "/yonetim/siparisler";
+          const href = filter.value
+            ? `/yonetim/siparisler?durum=${filter.value}`
+            : "/yonetim/siparisler";
           return (
             <Link
               key={filter.label}

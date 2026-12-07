@@ -4,6 +4,7 @@ import { ORDER_STATUS_META } from "@/lib/order-status";
 import { sendAdminMail, sendMail } from "@/lib/mail";
 import type { OrderStatus } from "@/generated/prisma/enums";
 import { contractFileName, loadContract, renderContractHtml } from "@/lib/contract";
+import { getObject } from "@/lib/storage";
 
 /** Onaylanmış sözleşme varsa e-posta eki olarak */
 async function contractAttachment(orderId: string) {
@@ -424,4 +425,76 @@ export async function notifyTermsAccepted(orderId: string) {
     action: { label: "Siparişi görüntüle", href: `/hesabim/${order.orderNumber}` },
     attachments,
   });
+}
+
+/** E-postaya eklenecek en büyük fatura dosyası; büyükse yalnızca bağlantı */
+const MAX_INVOICE_ATTACHMENT_BYTES = 5 * 1024 * 1024;
+
+/** Siparişe fatura eklendi: müşteriye dosya ekiyle e-posta */
+export async function notifyInvoiceIssued(invoiceId: string) {
+  const invoice = await prisma.invoice.findUnique({
+    where: { id: invoiceId },
+    select: {
+      id: true,
+      number: true,
+      issuedAt: true,
+      note: true,
+      upload: {
+        select: { storageKey: true, originalName: true, mimeType: true, sizeBytes: true },
+      },
+      order: {
+        select: {
+          orderNumber: true,
+          grandTotal: true,
+          contactEmail: true,
+          contactName: true,
+          user: { select: { name: true, email: true, deletedAt: true } },
+        },
+      },
+    },
+  });
+  if (!invoice || invoice.order.user?.deletedAt) return;
+  const to = invoice.order.contactEmail ?? invoice.order.user?.email;
+  if (!to) return;
+
+  const file =
+    invoice.upload.sizeBytes <= MAX_INVOICE_ATTACHMENT_BYTES
+      ? await getObject(invoice.upload.storageKey).catch(() => null)
+      : null;
+
+  const sent = await sendMail({
+    to,
+    subject: `Faturanız — ${invoice.order.orderNumber}`,
+    paragraphs: [
+      `Merhaba ${invoice.order.user?.name ?? invoice.order.contactName ?? ""},`,
+      `${invoice.order.orderNumber} numaralı siparişinizin faturası kesildi${
+        invoice.note ? ` (${invoice.note})` : ""
+      }. ${file ? "Fatura ektedir; " : ""}Sipariş sayfanızdan da her zaman indirebilirsiniz.`,
+    ],
+    rows: [
+      ["Fatura no", invoice.number],
+      [
+        "Fatura tarihi",
+        invoice.issuedAt.toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" }),
+      ],
+      ["Sipariş tutarı", formatLira(invoice.order.grandTotal)],
+    ],
+    action: {
+      label: "Siparişi görüntüle",
+      href: `/hesabim/${invoice.order.orderNumber}#faturalar`,
+    },
+    attachments: file
+      ? [
+          {
+            filename: invoice.upload.originalName,
+            content: file,
+            contentType: invoice.upload.mimeType,
+          },
+        ]
+      : undefined,
+  });
+
+  if (sent) {
+    await prisma.invoice.update({ where: { id: invoice.id }, data: { emailedAt: new Date() } });
+  }
 }

@@ -69,6 +69,11 @@ function ymdString({ y, m, d }: Ymd) {
   return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 }
 
+/** Bugünün Türkiye saatiyle tarihi, YYYY-AA-GG (form varsayılanları için) */
+export function trToday(now = new Date()) {
+  return ymdString(trDate(now));
+}
+
 function parseYmd(value: string | undefined): Ymd | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value ?? "");
   if (!match) return null;
@@ -132,9 +137,7 @@ export function resolvePeriod(
     label = `${formatYmd(trDate(start))} – ${formatYmd(b)}`;
   } else {
     preset =
-      params.donem && params.donem in PERIOD_PRESETS
-        ? (params.donem as PeriodPreset)
-        : "bu-ay";
+      params.donem && params.donem in PERIOD_PRESETS ? (params.donem as PeriodPreset) : "bu-ay";
     label = PERIOD_PRESETS[preset];
     switch (preset) {
       case "gecen-ay":
@@ -212,15 +215,11 @@ export type Bucket = {
 
 function bucketKey(at: Date, granularity: Granularity) {
   const { y, m, d } = trDate(at);
-  return granularity === "month"
-    ? `${y}-${String(m).padStart(2, "0")}`
-    : ymdString({ y, m, d });
+  return granularity === "month" ? `${y}-${String(m).padStart(2, "0")}` : ymdString({ y, m, d });
 }
 
 /** Dönemi gün ya da ay dilimlerine böler; satışı olmayan dilimler 0 ile yer alır */
-export function emptyBuckets(
-  period: Pick<Period, "start" | "end" | "granularity">,
-): Bucket[] {
+export function emptyBuckets(period: Pick<Period, "start" | "end" | "granularity">): Bucket[] {
   const buckets: Bucket[] = [];
   const first = trDate(period.start);
   for (let i = 0; i < 2000; i++) {
@@ -232,10 +231,7 @@ export function emptyBuckets(
     const { y, m, d } = trDate(start);
     buckets.push({
       key: bucketKey(start, period.granularity),
-      label:
-        period.granularity === "month"
-          ? `${MONTHS[m - 1]} ${y}`
-          : `${d} ${MONTHS[m - 1]}`,
+      label: period.granularity === "month" ? `${MONTHS[m - 1]} ${y}` : `${d} ${MONTHS[m - 1]}`,
       start,
       total: 0,
       orders: 0,
@@ -315,12 +311,7 @@ export const PAYMENT_METHOD_LABEL = {
   BANK_TRANSFER: "Havale / EFT",
 } as const;
 
-function addTo(
-  map: Map<string, Breakdown>,
-  key: string,
-  label: string,
-  total: Kurus,
-) {
+function addTo(map: Map<string, Breakdown>, key: string, label: string, total: Kurus) {
   const row = map.get(key) ?? { key, label, orders: 0, total: 0 };
   row.orders += 1;
   row.total += total;
@@ -360,12 +351,7 @@ export function summarizeSales(
 
     const type = row.accountType ?? "GUEST";
     addTo(customerTypes, type, CUSTOMER_TYPE_LABEL[type], total);
-    addTo(
-      methods,
-      row.paymentMethod,
-      PAYMENT_METHOD_LABEL[row.paymentMethod],
-      total,
-    );
+    addTo(methods, row.paymentMethod, PAYMENT_METHOD_LABEL[row.paymentMethod], total);
     addTo(
       sources,
       row.fromQuote ? "quote" : "site",
@@ -427,9 +413,7 @@ export function newVsReturning(
   firstPaidAt: Map<string, Date>,
   periodStart: Date,
 ) {
-  const buyers = new Set(
-    rows.map((row) => row.userId).filter((id): id is string => Boolean(id)),
-  );
+  const buyers = new Set(rows.map((row) => row.userId).filter((id): id is string => Boolean(id)));
   let fresh = 0;
   for (const id of buyers) {
     const first = firstPaidAt.get(id);
@@ -439,10 +423,7 @@ export function newVsReturning(
 }
 
 /** Önceki döneme göre değişim yüzdesi; önceki dönem 0 ise karşılaştırılamaz (null) */
-export function changePercent(
-  current: number,
-  previous: number,
-): number | null {
+export function changePercent(current: number, previous: number): number | null {
   if (previous === 0) return null;
   return Math.round(((current - previous) / previous) * 1000) / 10;
 }
@@ -479,9 +460,7 @@ export function summarizeQuotes(rows: QuoteRow[]) {
   }
   // Sonuçlanan = siparişe dönen ya da kaybedilen. Henüz görüşülenler oranı
   // düşürmesin diye ayrıca gösterilir.
-  const closed =
-    converted +
-    rows.filter((row) => !row.orderId && row.status === "LOST").length;
+  const closed = converted + rows.filter((row) => !row.orderId && row.status === "LOST").length;
   return {
     total: rows.length,
     byStatus,
@@ -508,9 +487,7 @@ export type ReminderRow = {
  */
 export function summarizeReminders(rows: ReminderRow[]) {
   const delivered = rows.filter((row) => row.delivered);
-  const ordered = delivered.filter(
-    (row) => row.order && row.order.status !== "CANCELLED",
-  );
+  const ordered = delivered.filter((row) => row.order && row.order.status !== "CANCELLED");
   const paid = ordered.filter((row) => row.order!.paidAt);
   return {
     sent: delivered.length,
@@ -519,10 +496,7 @@ export function summarizeReminders(rows: ReminderRow[]) {
     clicked: delivered.filter((row) => row.clickedAt).length,
     ordered: ordered.length,
     paid: paid.length,
-    recovered: paid.reduce(
-      (sum, row) => sum + toKurus(row.order!.grandTotal),
-      0,
-    ),
+    recovered: paid.reduce((sum, row) => sum + toKurus(row.order!.grandTotal), 0),
     conversionRate: share(ordered.length, delivered.length),
   };
 }
@@ -544,9 +518,7 @@ function median(values: number[]) {
   if (values.length === 0) return null;
   const sorted = [...values].sort((a, b) => a - b);
   const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2
-    ? sorted[mid]!
-    : (sorted[mid - 1]! + sorted[mid]!) / 2;
+  return sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
 }
 
 function roundDays(ms: number | null) {
@@ -560,9 +532,7 @@ function roundDays(ms: number | null) {
  */
 export function summarizeFulfilment(rows: FulfilmentRow[]) {
   const leadTimes = rows
-    .filter(
-      (row): row is FulfilmentRow & { paidAt: Date } => row.paidAt !== null,
-    )
+    .filter((row): row is FulfilmentRow & { paidAt: Date } => row.paidAt !== null)
     .map((row) => row.deliveredAt.getTime() - row.paidAt.getTime())
     .filter((ms) => ms >= 0);
 
@@ -589,20 +559,14 @@ export function summarizeProofs(rows: ProofTimelineRow[]) {
   const durations: number[] = [];
   let revised = 0;
   for (const { events } of rows) {
-    const approvedIndex = events.findIndex(
-      (event) => event.status === "PROOF_APPROVED",
-    );
+    const approvedIndex = events.findIndex((event) => event.status === "PROOF_APPROVED");
     if (approvedIndex < 0) continue;
     const before = events.slice(0, approvedIndex);
     const firstSent = before.find((event) => event.status === "PROOF_SENT");
     if (firstSent) {
-      durations.push(
-        events[approvedIndex]!.createdAt.getTime() -
-          firstSent.createdAt.getTime(),
-      );
+      durations.push(events[approvedIndex]!.createdAt.getTime() - firstSent.createdAt.getTime());
     }
-    if (before.some((event) => event.status === "REVISION_REQUESTED"))
-      revised += 1;
+    if (before.some((event) => event.status === "REVISION_REQUESTED")) revised += 1;
   }
   const approved = rows.filter((row) =>
     row.events.some((e) => e.status === "PROOF_APPROVED"),
@@ -618,16 +582,12 @@ export function summarizeProofs(rows: ProofTimelineRow[]) {
 // ---------------------------------------------------------------------- CSV
 
 /** Excel'in Türkçe ayarlarıyla doğrudan açılan CSV: noktalı virgül, BOM, virgüllü ondalık */
-export function toCsv(
-  rows: Array<Array<string | number | null | undefined>>,
-): string {
+export function toCsv(rows: Array<Array<string | number | null | undefined>>): string {
   const cell = (value: string | number | null | undefined) => {
     if (value === null || value === undefined) return "";
-    let text =
-      typeof value === "number" ? String(value).replace(".", ",") : value;
+    let text = typeof value === "number" ? String(value).replace(".", ",") : value;
     // Formül enjeksiyonu: =, +, -, @ ile başlayan metin Excel'de formül olarak çalışır
-    if (typeof value === "string" && /^[=+\-@\t\r]/.test(text))
-      text = `'${text}`;
+    if (typeof value === "string" && /^[=+\-@\t\r]/.test(text)) text = `'${text}`;
     return /[";\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
   };
   return "﻿" + rows.map((row) => row.map(cell).join(";")).join("\r\n") + "\r\n";
