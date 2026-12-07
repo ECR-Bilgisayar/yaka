@@ -746,3 +746,15 @@ model LandingPage {
 
   @@index([isActive, sortOrder])
 }
+
+/// İstek sınırlama sayaçları (giriş, kayıt, teklif formu, yükleme…).
+/// Sunucusuz ortamda birden fazla örnek çalıştığı için sayaç bellekte değil
+/// veritabanında. Anahtar: "<işlem>:<IP/e-posta özeti>" — kişisel veri açık
+/// saklanmaz. Eski satırlar günlük görevde silinir.
+model RateLimit {
+  key         String   @id
+  windowStart DateTime
+  count       Int
+
+  @@index([windowStart])
+}

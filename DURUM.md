@@ -21,7 +21,7 @@ claude/faz1-marka-seo-eposta → claude/faz2-siparis-akisi → claude/faz2b-tekl
 → claude/onay-ikinci-hatirlatma → claude/onay-hatirlatma-ayar
 → claude/ana-sayfa-revizyon → claude/durum-lint
 → claude/mesafeli-satis-onayi → claude/mesafeli-satis-bireysel (geri alındı)
-→ claude/kurumsal-fatura   (en güncel)
+→ claude/kurumsal-fatura → claude/istek-siniri   (en güncel)
 ```
 
 Yeni paket eklendi (`nodemailer`): yayın ortamında `pnpm install`.
@@ -39,6 +39,7 @@ Yeni paket eklendi (`nodemailer`): yayın ortamında `pnpm install`.
 | `2026-12-07_onay_ikinci_hatirlatma.sql` | `Proof.reminderCount` (yukarıdakinden sonra) |
 | `2026-12-07_teklif_siparis.sql` | `QuoteRequest.orderId` (teklif ↔ sipariş) |
 | `2026-12-07_z_mesafeli_satis_onayi.sql` | Siparişte sözleşme onayı (tarih + sürüm); eski siparişleri onaylı sayar |
+| `2026-12-07_z2_istek_siniri.sql` | `RateLimit` tablosu (istek sınırlama sayaçları) |
 
 - Hepsi tekrar çalıştırılabilir; var olan veriye dokunmaz.
 - Tablo/kolon değişiklikleri `prisma/migrations/` altında da var ve
@@ -132,6 +133,23 @@ Sepet → Sipariş (havale) → Havale bildirimi (+dekont) → Yönetici onayı
 - Dosyalar tarayıcıdan **doğrudan S3'e** (100 MB'a kadar, ilerleme yüzdesi);
   olmazsa sunucu üzerinden yüklemeye düşer. S3 yoksa yerel disk
 
+### Güvenlik: istek sınırı ve bot koruması
+| İşlem | Sınır |
+|---|---|
+| Giriş | IP başına 20 / 15 dk; **e-posta başına 8 / 15 dk** (IP değiştirerek denemeye karşı) |
+| Kayıt | IP başına 5 / saat |
+| Şifremi unuttum · şifre yenileme | IP başına 5 · 10 / 15 dk (+ adres başına 5 dk bekleme) |
+| Teklif formu | IP başına 5 / saat |
+| Dosya yükleme | Müşteri başına 60 / saat (yöneticiler muaf) |
+
+- Giriş sınırı Auth.js'in içinde: giriş adresine doğrudan gelen istek de takılır
+- Kayıt, teklif ve şifremi unuttum formlarında görünmez bot tuzağı (gizli alan +
+  2 sn'den hızlı gönderim). Bota başarılı yanıt verilir, hiçbir şey kaydedilmez
+- Sayaçlar PostgreSQL'de (sunucusuz ortamda tüm örnekler ortak sayar); IP ve
+  e-posta açık değil, özet olarak saklanır; günlük görev eskileri siler.
+  Sayaç tablosuna erişilemezse kimse engellenmez (loglanır)
+- Sınırlar `src/lib/rate-limit.ts` → `RATE_RULES`
+
 ### Analitik ve çerez
 - GA4 / Google Ads kimliği panelden; etiket yalnızca çerez onayıyla yüklenir
 - Olaylar: `view_item`, `add_to_cart`, `begin_checkout`, `purchase`,
@@ -186,5 +204,9 @@ AWAITING_PAYMENT → PAYMENT_RECEIVED → PROOF_PENDING → PROOF_SENT
 - `src/proxy.ts` üretimde güvenli (`__Secure-`) oturum çerezi bekliyor; site
   `http://` üzerinden `next start` ile açılırsa giriş yapılmış sayfalar girişe
   döner. HTTPS arkasında (Vercel) sorun yok; yerelde `pnpm dev` kullanın.
-- İstek sınırlama (rate limit) ve bot koruması yok; giriş, kayıt ve teklif formu
-  için eklenmesi öneriliyor.
+- IP, `x-forwarded-for` başlığının ilk değerinden okunur. Vercel bu başlığı
+  kendisi yazar (istemci sahteleyemez). Başka bir sunucuda önünde Nginx vb.
+  varsa başlığı vekil sunucunun yazdığından emin olun; aksi halde IP sınırı
+  aşılabilir (e-posta başına giriş sınırı yine geçerli).
+- Bot tuzağı basit botları durdurur. Hedefli spam görülürse Cloudflare
+  Turnstile eklenebilir (Cloudflare anahtarı gerekir).

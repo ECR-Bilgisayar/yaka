@@ -3,10 +3,11 @@
 import { useActionState } from "react";
 
 import { forgotPasswordAction, type FormState } from "../actions";
+import { BotTrap } from "@/components/bot-trap";
 
 const initialState: FormState = {};
 
-export function ForgotPasswordForm() {
+export function ForgotPasswordForm({ renderedAt }: { renderedAt: number }) {
   const [state, formAction, pending] = useActionState(forgotPasswordAction, initialState);
 
   if (state.success) {
@@ -19,6 +20,7 @@ export function ForgotPasswordForm() {
 
   return (
     <form action={formAction} className="mt-6 space-y-4">
+      <BotTrap renderedAt={renderedAt} />
       <div>
         <label className="field-label" htmlFor="email">
           E-posta

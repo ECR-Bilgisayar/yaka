@@ -1,3 +1,6 @@
+import { connection } from "next/server";
+
+import { formRenderedAt } from "@/lib/bot-trap";
 import { QuoteForm } from "./quote-form";
 
 export const metadata = {
@@ -5,7 +8,9 @@ export const metadata = {
   description: "Yüksek adetli ve özel yaka ipi siparişleriniz için fiyat teklifi alın.",
 };
 
-export default function QuotePage() {
+export default async function QuotePage() {
+  await connection();
+
   return (
     <div className="shell max-w-2xl py-12">
       <h1 className="text-3xl font-bold">Teklif iste</h1>
@@ -14,7 +19,7 @@ export default function QuotePage() {
       </p>
 
       <div className="panel mt-6 px-5 py-5">
-        <QuoteForm />
+        <QuoteForm renderedAt={formRenderedAt()} />
       </div>
     </div>
   );

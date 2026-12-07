@@ -5,10 +5,11 @@ import { useActionState, useEffect } from "react";
 import { track } from "@/lib/analytics";
 
 import { submitQuote, type QuoteFormState } from "./actions";
+import { BotTrap } from "@/components/bot-trap";
 
 const initialState: QuoteFormState = {};
 
-export function QuoteForm() {
+export function QuoteForm({ renderedAt }: { renderedAt: number }) {
   const [state, formAction, pending] = useActionState(submitQuote, initialState);
 
   useEffect(() => {
@@ -27,6 +28,7 @@ export function QuoteForm() {
 
   return (
     <form action={formAction} className="space-y-4">
+      <BotTrap renderedAt={renderedAt} />
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label className="field-label" htmlFor="name">

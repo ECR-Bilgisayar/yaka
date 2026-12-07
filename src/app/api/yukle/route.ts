@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { getCurrentUser } from "@/lib/auth";
+import { hit, tooManyMessage } from "@/lib/rate-limit";
 import { putObject } from "@/lib/storage";
 import { checkUpload, registerUpload } from "@/lib/upload-service";
 import type { UploadKind } from "@/generated/prisma/enums";
@@ -20,6 +21,17 @@ export async function POST(request: Request) {
       { error: "Dosya yüklemek için giriş yapmanız gerekiyor." },
       { status: 401 },
     );
+  }
+
+  // Yükleme sınırı — müşteri başına; yöneticiler (ürün görseli, onay görseli) muaf
+  if (user.role !== "ADMIN") {
+    const limited = await hit("upload", user.id);
+    if (!limited.ok) {
+      return NextResponse.json(
+        { error: tooManyMessage(limited.retryAfterSeconds) },
+        { status: 429, headers: { "Retry-After": String(limited.retryAfterSeconds) } },
+      );
+    }
   }
 
   const formData = await request.formData();

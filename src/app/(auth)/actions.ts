@@ -6,7 +6,9 @@ import { after } from "next/server";
 import { z } from "zod";
 
 import { prisma } from "@/lib/prisma";
-import { signIn, hashPassword } from "@/lib/auth";
+import { signIn, hashPassword, TooManyAttempts } from "@/lib/auth";
+import { clientIp, hit, tooManyMessage } from "@/lib/rate-limit";
+import { isLikelyBot } from "@/lib/bot-trap";
 import { sendMail } from "@/lib/mail";
 import {
   PASSWORD_RESET_TTL_MINUTES,
@@ -58,6 +60,14 @@ export async function loginAction(_prev: FormState, formData: FormData): Promise
   } catch (error) {
     if (isRedirectError(error)) throw error;
     if (error instanceof AuthError) {
+      if (
+        error instanceof TooManyAttempts ||
+        (error as { code?: string }).code === "cok_fazla_deneme"
+      ) {
+        return {
+          error: "Çok fazla giriş denemesi yapıldı. Lütfen 15 dakika sonra tekrar deneyin.",
+        };
+      }
       return { error: "E-posta veya şifre hatalı." };
     }
     throw error;
@@ -91,6 +101,12 @@ const registerSchema = z
   );
 
 export async function registerAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  // Bot tuzağı: sahte hesap açılmasın. Genel bir hata yeterli — gerçek
+  // kullanıcı bu yola düşmez (gizli alanı doldurmaz, 2 sn'den hızlı göndermez).
+  if (isLikelyBot(formData)) return { error: "Kayıt tamamlanamadı. Lütfen tekrar deneyin." };
+  const limited = await hit("register", await clientIp());
+  if (!limited.ok) return { error: tooManyMessage(limited.retryAfterSeconds) };
+
   const parsed = registerSchema.safeParse(Object.fromEntries(formData));
 
   if (!parsed.success) {
@@ -178,6 +194,11 @@ export async function forgotPasswordAction(
       "Bu adrese kayıtlı bir hesap varsa şifre yenileme bağlantısı gönderdik. Gelen kutunuzu (ve gereksiz klasörünü) kontrol edin.",
   };
 
+  // Bota aynı yanıt; gerçek kişiye e-posta bombardımanı yapılmasın
+  if (isLikelyBot(formData)) return done;
+  const limited = await hit("forgotPassword", await clientIp());
+  if (!limited.ok) return { error: tooManyMessage(limited.retryAfterSeconds) };
+
   const user = await prisma.user.findUnique({
     where: { email },
     select: { name: true, email: true },
@@ -218,6 +239,9 @@ export async function resetPasswordAction(
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
+  const limited = await hit("resetPassword", await clientIp());
+  if (!limited.ok) return { error: tooManyMessage(limited.retryAfterSeconds) };
+
   const parsed = resetSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Bilgileri kontrol edin." };

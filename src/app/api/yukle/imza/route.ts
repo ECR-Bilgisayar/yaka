@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { getCurrentUser } from "@/lib/auth";
+import { hit, tooManyMessage } from "@/lib/rate-limit";
 import { createUploadUrl, storageDriver } from "@/lib/storage";
 import { UPLOAD_KINDS, checkUpload, signUploadTicket } from "@/lib/upload-service";
 
@@ -25,6 +26,17 @@ export async function POST(request: Request) {
       { error: "Dosya yüklemek için giriş yapmanız gerekiyor." },
       { status: 401 },
     );
+  }
+
+  // Yükleme sınırı — müşteri başına; yöneticiler (ürün görseli, onay görseli) muaf
+  if (user.role !== "ADMIN") {
+    const limited = await hit("upload", user.id);
+    if (!limited.ok) {
+      return NextResponse.json(
+        { error: tooManyMessage(limited.retryAfterSeconds) },
+        { status: 429, headers: { "Retry-After": String(limited.retryAfterSeconds) } },
+      );
+    }
   }
 
   const parsed = schema.safeParse(await request.json().catch(() => null));

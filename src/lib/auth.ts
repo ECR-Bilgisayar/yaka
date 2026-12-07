@@ -1,16 +1,22 @@
-import NextAuth from "next-auth";
+import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 
 import { prisma } from "@/lib/prisma";
+import { hitAll, ipFrom } from "@/lib/rate-limit";
 import type { UserRole, AccountType } from "@/generated/prisma/enums";
 
 const credentialsSchema = z.object({
   email: z.email(),
   password: z.string().min(8),
 });
+
+/** Giriş denemesi sınırı aşıldı — loginAction bunu ayrı mesajla gösterir */
+export class TooManyAttempts extends CredentialsSignin {
+  code = "cok_fazla_deneme";
+}
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   adapter: PrismaAdapter(prisma),
@@ -26,9 +32,17 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         email: { label: "E-posta", type: "email" },
         password: { label: "Şifre", type: "password" },
       },
-      authorize: async (raw) => {
+      authorize: async (raw, request) => {
         const parsed = credentialsSchema.safeParse(raw);
         if (!parsed.success) return null;
+
+        // Sınır burada: giriş adresine (/api/auth/callback/credentials)
+        // doğrudan gelen istekler de form işlemini atlayamasın
+        const limited = await hitAll([
+          ["loginIp", ipFrom(request.headers)],
+          ["loginEmail", parsed.data.email],
+        ]);
+        if (!limited.ok) throw new TooManyAttempts();
 
         const user = await prisma.user.findUnique({
           where: { email: parsed.data.email.toLowerCase() },

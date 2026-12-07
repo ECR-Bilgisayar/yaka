@@ -1,10 +1,16 @@
 import Link from "next/link";
 
+import { connection } from "next/server";
+
+import { formRenderedAt } from "@/lib/bot-trap";
 import { RegisterForm } from "./register-form";
 
 export const metadata = { title: "Kayıt" };
 
-export default function RegisterPage() {
+export default async function RegisterPage() {
+  // Her istekte çizilsin: bot tuzağının zaman damgası derleme anı olmasın
+  await connection();
+
   return (
     <div className="panel px-6 py-7">
       <h1 className="text-xl font-bold">Hesap oluşturun</h1>
@@ -13,7 +19,7 @@ export default function RegisterPage() {
         edersiniz.
       </p>
 
-      <RegisterForm />
+      <RegisterForm renderedAt={formRenderedAt()} />
 
       <p className="text-ink-soft mt-5 text-center text-sm">
         Zaten hesabınız var mı?{" "}
