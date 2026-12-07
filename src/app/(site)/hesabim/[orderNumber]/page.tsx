@@ -8,9 +8,15 @@ import { formatPrintSize } from "@/lib/measure";
 import {
   CUSTOMER_TIMELINE,
   ORDER_STATUS_META,
+  PROOF_STATUS_LABEL,
   orderStatusBadgeClass,
 } from "@/lib/order-status";
+import { formatIban, TRANSFER_STATUS_META } from "@/lib/bank";
+import { canDeclareTransfer } from "@/lib/order-workflow";
+import { isPreviewableType } from "@/lib/storage-constants";
 import { ReorderButton } from "../_components/reorder-button";
+import { TransferForm } from "./_components/transfer-form";
+import { ProofReview } from "./_components/proof-review";
 
 type SelectedOption = { optionLabel: string; valueLabel: string };
 type AddressSnapshot = {
@@ -37,6 +43,12 @@ export default async function CustomerOrderPage({
       items: { include: { product: { select: { kind: true, slug: true } }, designUpload: true } },
       events: { where: { isPublic: true }, orderBy: { createdAt: "desc" } },
       shipments: { orderBy: { createdAt: "desc" } },
+      proofs: {
+        orderBy: { version: "desc" },
+        include: { upload: { select: { url: true, mimeType: true, originalName: true } } },
+      },
+      transferNote: { orderBy: { createdAt: "desc" } },
+      user: { select: { name: true, company: { select: { companyName: true } } } },
     },
   });
 
@@ -46,6 +58,20 @@ export default async function CustomerOrderPage({
   const shipping = order.shippingSnapshot as AddressSnapshot | null;
   const isCancelled = order.status === "CANCELLED";
   const currentStep = CUSTOMER_TIMELINE.indexOf(order.status);
+
+  const latestProof = order.proofs[0] ?? null;
+  const awaitingProofAnswer =
+    order.status === "PROOF_SENT" && latestProof !== null && latestProof.status === "SENT";
+  const olderProofs = awaitingProofAnswer ? order.proofs.slice(1) : order.proofs;
+
+  const showPayment = canDeclareTransfer(order);
+  const pendingNotice = order.transferNote.find((notice) => notice.status === "DECLARED");
+  const accounts = showPayment
+    ? await prisma.bankAccount.findMany({
+        where: { isActive: true },
+        orderBy: { sortOrder: "asc" },
+      })
+    : [];
 
   return (
     <div className="space-y-4">
@@ -76,9 +102,7 @@ export default async function CustomerOrderPage({
               return (
                 <li key={status}>
                   <span
-                    className={`block h-1 rounded-full ${
-                      reached ? "bg-sage-500" : "bg-line"
-                    }`}
+                    className={`block h-1 rounded-full ${reached ? "bg-sage-500" : "bg-line"}`}
                   />
                   <span
                     className={`mt-2 block text-xs ${
@@ -91,6 +115,124 @@ export default async function CustomerOrderPage({
               );
             })}
           </ol>
+        </section>
+      )}
+
+      {awaitingProofAnswer && latestProof && (
+        <section className="panel border-flame-500/40 px-5 py-5" id="onay">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h3 className="text-lg">Baskı öncesi onayınız bekleniyor</h3>
+            <span className="text-ink-muted spec text-sm">
+              {latestProof.version}. sürüm
+              {latestProof.expiresAt &&
+                ` · son gün ${latestProof.expiresAt.toLocaleDateString("tr-TR")}`}
+            </span>
+          </div>
+          <p className="text-ink-soft mt-1 text-sm">
+            Tasarımınızı baskı ölçülerine yerleştirdik. Basılacak hali aşağıdaki gibidir.
+          </p>
+          {latestProof.adminNote && (
+            <p className="bg-paper-sunken text-ink-soft mt-3 rounded-[6px] px-3 py-2 text-sm whitespace-pre-line">
+              {latestProof.adminNote}
+            </p>
+          )}
+
+          <div className="border-line bg-paper-sunken/50 mt-4 overflow-hidden rounded-[6px] border">
+            {isPreviewableType(latestProof.upload.mimeType) ? (
+              <a href={latestProof.upload.url} target="_blank" rel="noreferrer">
+                {/* eslint-disable-next-line @next/next/no-img-element -- yetkili dosya rotası, optimize edilmez */}
+                <img
+                  src={latestProof.upload.url}
+                  alt={`${order.orderNumber} onay görseli, ${latestProof.version}. sürüm`}
+                  className="mx-auto max-h-[520px] w-auto"
+                />
+              </a>
+            ) : (
+              <div className="px-4 py-8 text-center">
+                <p className="text-ink-soft text-sm">{latestProof.upload.originalName}</p>
+                <a
+                  href={latestProof.upload.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn btn-ghost mt-3"
+                >
+                  Görseli aç
+                </a>
+              </div>
+            )}
+          </div>
+
+          <ProofReview orderNumber={order.orderNumber} proofId={latestProof.id} />
+        </section>
+      )}
+
+      {showPayment && (
+        <section className="panel px-5 py-5" id="odeme">
+          <h3 className="text-lg">Ödeme</h3>
+          {accounts.length > 0 && (
+            <>
+              <p className="text-ink-soft mt-1 text-sm">
+                Aşağıdaki hesaplardan birine{" "}
+                <span className="spec text-ink font-medium">{formatLira(order.grandTotal)}</span>{" "}
+                havale/EFT yapın; açıklamaya{" "}
+                <span className="spec text-ink">{order.orderNumber}</span> yazın.
+              </p>
+              <ul className="divide-line-soft mt-3 divide-y text-sm">
+                {accounts.map((account) => (
+                  <li key={account.id} className="py-2.5">
+                    <span className="font-medium">{account.bankName}</span>
+                    <span className="text-ink-muted"> · {account.accountHolder}</span>
+                    <p className="spec text-ink-soft">{formatIban(account.iban)}</p>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+
+          {pendingNotice ? (
+            <p className="border-amber-line/30 text-ink-soft mt-4 rounded-[6px] border bg-[#fbf3e3] px-3 py-2.5 text-sm">
+              {pendingNotice.transferDate.toLocaleDateString("tr-TR")} tarihli{" "}
+              <span className="spec">{formatLira(pendingNotice.amount)}</span> havale bildiriminizi
+              aldık. Hesabımıza geçtiğinde ödemenizi onaylayıp size e-posta göndereceğiz.
+            </p>
+          ) : (
+            <>
+              <p className="text-ink mt-5 text-sm font-medium">
+                Havaleyi yaptınız mı? Bize bildirin.
+              </p>
+              <TransferForm
+                orderNumber={order.orderNumber}
+                grandTotal={Number(order.grandTotal)}
+                defaultSender={order.user?.company?.companyName ?? order.user?.name ?? ""}
+              />
+            </>
+          )}
+        </section>
+      )}
+
+      {order.transferNote.some((notice) => notice.status !== "DECLARED") && (
+        <section className="panel px-5 py-4">
+          <h3 className="text-base font-semibold">Havale bildirimleriniz</h3>
+          <ul className="divide-line-soft mt-2 divide-y text-sm">
+            {order.transferNote
+              .filter((notice) => notice.status !== "DECLARED")
+              .map((notice) => (
+                <li key={notice.id} className="py-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span>
+                      {notice.transferDate.toLocaleDateString("tr-TR")} ·{" "}
+                      <span className="spec">{formatLira(notice.amount)}</span> · {notice.bankName}
+                    </span>
+                    <span className={`badge ${TRANSFER_STATUS_META[notice.status].tone}`}>
+                      {TRANSFER_STATUS_META[notice.status].label}
+                    </span>
+                  </div>
+                  {notice.status === "REJECTED" && notice.adminNote && (
+                    <p className="text-ink-muted mt-1 text-xs">{notice.adminNote}</p>
+                  )}
+                </li>
+              ))}
+          </ul>
         </section>
       )}
 
@@ -199,6 +341,42 @@ export default async function CustomerOrderPage({
           </section>
         )}
       </div>
+
+      {olderProofs.length > 0 && (
+        <section className="panel overflow-hidden">
+          <h3 className="border-line border-b px-5 py-3.5 text-lg">Onay görselleri</h3>
+          <ul className="divide-line-soft divide-y">
+            {olderProofs.map((proof) => (
+              <li
+                key={proof.id}
+                className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm"
+              >
+                <div>
+                  <span className="font-medium">{proof.version}. sürüm</span>
+                  <span className="text-ink-muted spec">
+                    {" "}
+                    · {proof.sentAt.toLocaleDateString("tr-TR")}
+                  </span>
+                  {proof.customerNote && (
+                    <p className="text-ink-muted mt-0.5 text-xs">Talebiniz: {proof.customerNote}</p>
+                  )}
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className="badge">{PROOF_STATUS_LABEL[proof.status]}</span>
+                  <a
+                    href={proof.upload.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-flame-600 hover:underline"
+                  >
+                    Aç
+                  </a>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {order.events.length > 0 && (
         <section className="panel overflow-hidden">

@@ -10,8 +10,13 @@ import {
   PROOF_STATUS_LABEL,
   orderStatusBadgeClass,
 } from "@/lib/order-status";
+import { PROOF_SENDABLE, SHIPPABLE, isPastDeadline } from "@/lib/order-workflow";
+import { loadSettings, readText } from "@/lib/settings";
 import { StatusControl } from "./_components/status-control";
 import { AdminNoteBox } from "./_components/admin-note-box";
+import { TransferPanel } from "./_components/transfer-panel";
+import { ProofPanel } from "./_components/proof-panel";
+import { ShipmentPanel } from "./_components/shipment-panel";
 
 type SelectedOption = {
   optionLabel: string;
@@ -35,6 +40,10 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   });
 
   if (!order) notFound();
+
+  const settings = await loadSettings(["shipping_carrier"]);
+  const latestProofId = order.proofs[0]?.id;
+  const itemName = new Map(order.items.map((item) => [item.id, item.productName]));
 
   const customerName =
     order.user?.company?.companyName ?? order.user?.name ?? order.contactName ?? "—";
@@ -95,7 +104,9 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
                         <span className="text-ink-muted">Tasarım: </span>
                         <span className="text-ink">{item.designUpload.originalName}</span>
                         {item.designUpload.isValid === false && (
-                          <span className="text-flame-600 ml-2 text-xs">ölçü/çözünürlük uyarısı</span>
+                          <span className="text-flame-600 ml-2 text-xs">
+                            ölçü/çözünürlük uyarısı
+                          </span>
                         )}
                       </p>
                     )}
@@ -130,50 +141,44 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
             </dl>
           </section>
 
-          {order.proofs.length > 0 && (
-            <section className="panel overflow-hidden">
-              <h2 className="border-line border-b px-4 py-3 text-base font-semibold">
-                Baskı öncesi onay
-              </h2>
-              <div className="divide-line-soft divide-y">
-                {order.proofs.map((proof) => (
-                  <div key={proof.id} className="flex items-center justify-between px-4 py-3">
-                    <div>
-                      <p className="text-sm font-medium">
-                        v{proof.version} · {PROOF_STATUS_LABEL[proof.status]}
-                      </p>
-                      <p className="text-ink-muted text-xs">
-                        {proof.sentAt.toLocaleString("tr-TR")}
-                        {proof.customerNote && ` · "${proof.customerNote}"`}
-                      </p>
-                    </div>
-                    <span className="badge">{proof.upload.originalName}</span>
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
+          <ProofPanel
+            orderId={order.id}
+            canSend={PROOF_SENDABLE.includes(order.status)}
+            items={order.items.map((item) => ({ id: item.id, name: item.productName }))}
+            proofs={order.proofs.map((proof) => ({
+              id: proof.id,
+              version: proof.version,
+              statusLabel: PROOF_STATUS_LABEL[proof.status],
+              isSuperseded: proof.status === "SENT" && proof.id !== latestProofId,
+              isOverdue:
+                proof.status === "SENT" &&
+                proof.id === latestProofId &&
+                isPastDeadline(proof.expiresAt),
+              sentAt: proof.sentAt.toLocaleString("tr-TR"),
+              expiresAt: proof.expiresAt?.toLocaleDateString("tr-TR") ?? null,
+              adminNote: proof.adminNote,
+              customerNote: proof.customerNote,
+              fileUrl: proof.upload.url,
+              fileName: proof.upload.originalName,
+              itemName: proof.orderItemId ? (itemName.get(proof.orderItemId) ?? null) : null,
+            }))}
+          />
 
           {order.transferNote.length > 0 && (
-            <section className="panel overflow-hidden">
-              <h2 className="border-line border-b px-4 py-3 text-base font-semibold">
-                Havale bildirimleri
-              </h2>
-              <div className="divide-line-soft divide-y">
-                {order.transferNote.map((notice) => (
-                  <div key={notice.id} className="px-4 py-3 text-sm">
-                    <div className="flex justify-between">
-                      <span className="font-medium">{notice.senderName}</span>
-                      <span className="spec">{formatLira(notice.amount)}</span>
-                    </div>
-                    <p className="text-ink-muted text-xs">
-                      {notice.bankName} · {notice.transferDate.toLocaleDateString("tr-TR")} ·{" "}
-                      {notice.status}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </section>
+            <TransferPanel
+              grandTotal={Number(order.grandTotal)}
+              notices={order.transferNote.map((notice) => ({
+                id: notice.id,
+                senderName: notice.senderName,
+                bankName: notice.bankName,
+                amount: Number(notice.amount),
+                amountLabel: formatLira(notice.amount),
+                transferDate: notice.transferDate.toLocaleDateString("tr-TR"),
+                receiptUrl: notice.receiptUrl,
+                status: notice.status,
+                adminNote: notice.adminNote,
+              }))}
+            />
           )}
 
           <section className="panel overflow-hidden">
@@ -207,6 +212,20 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
 
         <aside className="space-y-6">
           <StatusControl orderId={order.id} currentStatus={order.status} />
+
+          <ShipmentPanel
+            orderId={order.id}
+            canShip={SHIPPABLE.includes(order.status)}
+            isShipped={order.status === "SHIPPED"}
+            defaultCarrier={readText(settings, "shipping_carrier") ?? ""}
+            shipments={order.shipments.map((shipment) => ({
+              id: shipment.id,
+              carrier: shipment.carrier,
+              trackingNumber: shipment.trackingNumber,
+              trackingUrl: shipment.trackingUrl,
+              shippedAt: shipment.shippedAt?.toLocaleString("tr-TR") ?? null,
+            }))}
+          />
 
           <section className="panel px-4 py-4">
             <h2 className="mb-3 text-base font-semibold">Müşteri</h2>

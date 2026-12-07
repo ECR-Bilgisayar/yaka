@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 
 import { ORDER_STATUS_META, NEXT_STATUSES } from "@/lib/order-status";
+import { DEDICATED_TARGETS } from "@/lib/order-workflow";
 import type { OrderStatus } from "@/generated/prisma/enums";
 import { updateOrderStatus } from "../actions";
 
@@ -13,7 +14,10 @@ export function StatusControl({
   orderId: string;
   currentStatus: OrderStatus;
 }) {
-  const options = NEXT_STATUSES[currentStatus];
+  // Onay görseli ve kargo kendi bölümlerinden yapılır; menüde gösterilmez
+  const options = NEXT_STATUSES[currentStatus].filter(
+    (status) => !DEDICATED_TARGETS.includes(status),
+  );
   const [status, setStatus] = useState<OrderStatus | "">("");
   const [note, setNote] = useState("");
   const [isPublic, setIsPublic] = useState(true);

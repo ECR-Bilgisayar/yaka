@@ -5,13 +5,9 @@ import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { formatLira } from "@/lib/money";
 import { ORDER_STATUS_META } from "@/lib/order-status";
+import { formatIban } from "@/lib/bank";
 
 export const metadata = { title: "Siparişiniz alındı" };
-
-/** IBAN'ı dörtlü gruplar halinde okunur hale getirir */
-function formatIban(iban: string) {
-  return iban.replace(/(.{4})/g, "$1 ").trim();
-}
 
 export default async function OrderPlacedPage({
   params,
@@ -98,9 +94,10 @@ export default async function OrderPlacedPage({
         {accounts.length > 0 ? (
           <>
             <p className="text-ink-soft mt-2 text-sm">
-              Aşağıdaki hesaplardan birine havale/EFT yapıp açıklamaya sipariş numaranızı
-              (<span className="spec">{order.orderNumber}</span>) yazın. Ödemeniz ulaştığında
-              baskı öncesi onay görselinizi hazırlıyoruz.
+              Aşağıdaki hesaplardan birine havale/EFT yapıp açıklamaya sipariş numaranızı (
+              <span className="spec">{order.orderNumber}</span>) yazın. Ödemeniz ulaştığında baskı
+              öncesi onay görselinizi hazırlıyoruz. Havaleyi yaptıktan sonra sipariş sayfanızdan
+              bildirirseniz ödemenizi daha hızlı eşleştiririz.
             </p>
 
             <ul className="divide-line-soft mt-4 divide-y">
@@ -126,9 +123,15 @@ export default async function OrderPlacedPage({
       </section>
 
       <div className="mt-8 flex flex-wrap gap-3">
-        <Link href="/hesabim" className="btn btn-primary">
-          Siparişlerim
-        </Link>
+        {accounts.length > 0 ? (
+          <Link href={`/hesabim/${order.orderNumber}#odeme`} className="btn btn-primary">
+            Havale yaptım, bildir
+          </Link>
+        ) : (
+          <Link href={`/hesabim/${order.orderNumber}`} className="btn btn-primary">
+            Siparişi görüntüle
+          </Link>
+        )}
         <Link href="/" className="btn btn-ghost">
           Ana sayfa
         </Link>

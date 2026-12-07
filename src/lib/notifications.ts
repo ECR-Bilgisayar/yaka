@@ -181,3 +181,152 @@ export async function notifyQuoteRequested(quoteId: string) {
     ],
   });
 }
+
+// ------------------------------------------------------------------- havale
+
+export async function notifyTransferDeclared(noticeId: string) {
+  const notice = await prisma.bankTransferNotice.findUnique({
+    where: { id: noticeId },
+    include: {
+      order: {
+        select: {
+          id: true,
+          orderNumber: true,
+          grandTotal: true,
+          contactEmail: true,
+          user: { select: { name: true, email: true, company: { select: { companyName: true } } } },
+        },
+      },
+    },
+  });
+  if (!notice) return;
+
+  const { order } = notice;
+  const amountMismatch = Number(notice.amount) !== Number(order.grandTotal);
+
+  await sendAdminMail({
+    subject: `Havale bildirimi — ${order.orderNumber}`,
+    paragraphs: [
+      `${order.user?.company?.companyName ?? order.user?.name ?? notice.senderName} havale/EFT yaptığını bildirdi. Hesaba geçtiyse panelden onaylayın.`,
+      ...(amountMismatch
+        ? [
+            `Dikkat: bildirilen tutar (${formatLira(notice.amount)}) sipariş toplamından (${formatLira(order.grandTotal)}) farklı.`,
+          ]
+        : []),
+    ],
+    rows: [
+      ["Gönderen", notice.senderName],
+      ["Banka", notice.bankName],
+      ["Tutar", formatLira(notice.amount)],
+      ["Tarih", notice.transferDate.toLocaleDateString("tr-TR")],
+      ["Dekont", notice.receiptUrl ? "Eklendi" : "Eklenmedi"],
+    ],
+    action: { label: "Panelde aç", href: `/yonetim/siparisler/${order.id}` },
+    replyTo: order.contactEmail ?? order.user?.email ?? undefined,
+  });
+}
+
+export async function notifyTransferRejected(noticeId: string) {
+  const notice = await prisma.bankTransferNotice.findUnique({
+    where: { id: noticeId },
+    include: {
+      order: {
+        select: {
+          orderNumber: true,
+          contactEmail: true,
+          contactName: true,
+          user: { select: { name: true, email: true } },
+        },
+      },
+    },
+  });
+  if (!notice) return;
+
+  const to = notice.order.contactEmail ?? notice.order.user?.email;
+  if (!to) return;
+
+  await sendMail({
+    to,
+    subject: `Havale bildiriminiz doğrulanamadı — ${notice.order.orderNumber}`,
+    paragraphs: [
+      `Merhaba ${notice.order.user?.name ?? notice.order.contactName ?? ""},`,
+      `${notice.transferDate.toLocaleDateString("tr-TR")} tarihli ${formatLira(notice.amount)} tutarındaki havale bildiriminizi hesaplarımızda eşleştiremedik.`,
+      ...(notice.adminNote ? [`Açıklama: ${notice.adminNote}`] : []),
+      "Bilgileri kontrol edip sipariş sayfanızdan yeniden bildirebilir ya da bize ulaşabilirsiniz.",
+    ],
+    action: { label: "Siparişi görüntüle", href: `/hesabim/${notice.order.orderNumber}` },
+  });
+}
+
+// --------------------------------------------------------- baskı öncesi onay
+
+export async function notifyProofSent(proofId: string) {
+  const proof = await prisma.proof.findUnique({
+    where: { id: proofId },
+    include: {
+      order: {
+        select: {
+          orderNumber: true,
+          contactEmail: true,
+          contactName: true,
+          user: { select: { name: true, email: true } },
+        },
+      },
+    },
+  });
+  if (!proof) return;
+
+  const to = proof.order.contactEmail ?? proof.order.user?.email;
+  if (!to) return;
+
+  await sendMail({
+    to,
+    subject: `Baskı onayınız bekleniyor — ${proof.order.orderNumber}`,
+    paragraphs: [
+      `Merhaba ${proof.order.user?.name ?? proof.order.contactName ?? ""},`,
+      proof.version > 1
+        ? `Siparişinizin güncellenmiş baskı görselini (${proof.version}. sürüm) hazırladık.`
+        : "Siparişinizin baskı öncesi onay görselini hazırladık.",
+      "Lütfen yazım, renk ve yerleşimi kontrol edip onaylayın ya da değişiklik isteyin. Onayınız olmadan üretime başlamıyoruz.",
+      ...(proof.adminNote ? [`Notumuz: ${proof.adminNote}`] : []),
+      ...(proof.expiresAt
+        ? [`Yanıtınızı ${proof.expiresAt.toLocaleDateString("tr-TR")} tarihine kadar bekliyoruz.`]
+        : []),
+    ],
+    action: { label: "Görseli incele ve onayla", href: `/hesabim/${proof.order.orderNumber}` },
+  });
+}
+
+export async function notifyProofAnswered(proofId: string) {
+  const proof = await prisma.proof.findUnique({
+    where: { id: proofId },
+    include: {
+      order: {
+        select: {
+          id: true,
+          orderNumber: true,
+          contactEmail: true,
+          user: { select: { name: true, email: true, company: { select: { companyName: true } } } },
+        },
+      },
+    },
+  });
+  if (!proof) return;
+
+  const who = proof.order.user?.company?.companyName ?? proof.order.user?.name ?? "Müşteri";
+  const approved = proof.status === "APPROVED";
+
+  await sendAdminMail({
+    subject: approved
+      ? `Baskı onaylandı — ${proof.order.orderNumber}`
+      : `Revizyon istendi — ${proof.order.orderNumber}`,
+    paragraphs: [
+      approved
+        ? `${who}, ${proof.version}. sürüm görseli onayladı. Sipariş üretime alınabilir.`
+        : `${who}, ${proof.version}. sürüm görsel için değişiklik istedi.`,
+      ...(proof.customerNote ? [`Müşteri notu: ${proof.customerNote}`] : []),
+    ],
+    action: { label: "Panelde aç", href: `/yonetim/siparisler/${proof.order.id}` },
+    replyTo: proof.order.contactEmail ?? proof.order.user?.email ?? undefined,
+  });
+}

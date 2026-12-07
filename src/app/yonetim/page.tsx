@@ -5,7 +5,7 @@ import { formatLira } from "@/lib/money";
 import { ORDER_STATUS_META, orderStatusBadgeClass } from "@/lib/order-status";
 
 export default async function AdminDashboard() {
-  const [openOrders, awaitingProof, inProduction, newQuotes, missingPrices, recent] =
+  const [openOrders, awaitingProof, inProduction, newQuotes, missingPrices, recent, todo] =
     await Promise.all([
       prisma.order.count({
         where: { status: { notIn: ["DELIVERED", "CANCELLED", "DRAFT"] } },
@@ -27,7 +27,47 @@ export default async function AdminDashboard() {
           user: { select: { name: true, company: { select: { companyName: true } } } },
         },
       }),
+      // Bizden bir adım bekleyen siparişler
+      prisma.order.findMany({
+        where: {
+          OR: [
+            { transferNote: { some: { status: "DECLARED" } } },
+            {
+              status: {
+                in: ["PAYMENT_RECEIVED", "PROOF_PENDING", "REVISION_REQUESTED", "PROOF_APPROVED"],
+              },
+            },
+          ],
+        },
+        orderBy: { updatedAt: "asc" },
+        take: 20,
+        select: {
+          id: true,
+          orderNumber: true,
+          status: true,
+          updatedAt: true,
+          contactName: true,
+          transferNote: { where: { status: "DECLARED" }, select: { id: true }, take: 1 },
+          user: { select: { name: true, company: { select: { companyName: true } } } },
+        },
+      }),
     ]);
+
+  /** Siparişte bizden beklenen iş */
+  function nextAction(order: (typeof todo)[number]) {
+    if (order.transferNote.length > 0) return "Havale bildirimini kontrol et";
+    switch (order.status) {
+      case "PAYMENT_RECEIVED":
+      case "PROOF_PENDING":
+        return "Onay görselini hazırla ve gönder";
+      case "REVISION_REQUESTED":
+        return "Revizyonu yap, yeni sürüm gönder";
+      case "PROOF_APPROVED":
+        return "Üretime al";
+      default:
+        return ORDER_STATUS_META[order.status].label;
+    }
+  }
 
   const stats = [
     { label: "Açık sipariş", value: openOrders, href: "/yonetim/siparisler" },
@@ -45,9 +85,7 @@ export default async function AdminDashboard() {
 
       {missingPrices > 0 && (
         <div className="border-amber-line/30 rounded-[6px] border bg-[#fbf3e3] px-4 py-3.5">
-          <p className="text-ink text-sm font-medium">
-            {missingPrices} fiyat kademesi henüz boş.
-          </p>
+          <p className="text-ink text-sm font-medium">{missingPrices} fiyat kademesi henüz boş.</p>
           <p className="text-ink-soft mt-1 text-sm">
             Fiyat girilmeyen kademelerde site tutar göstermez, müşteriyi teklif formuna yönlendirir.{" "}
             <Link href="/yonetim/fiyatlar" className="text-flame-600 font-medium underline">
@@ -71,6 +109,37 @@ export default async function AdminDashboard() {
           </Link>
         ))}
       </div>
+
+      {todo.length > 0 && (
+        <section className="panel overflow-hidden">
+          <h2 className="border-line border-b px-4 py-3 text-base font-semibold">
+            Sıradaki işler <span className="text-ink-muted spec font-normal">({todo.length})</span>
+          </h2>
+          <ul className="divide-line-soft divide-y">
+            {todo.map((order) => (
+              <li key={order.id}>
+                <Link
+                  href={`/yonetim/siparisler/${order.id}`}
+                  className="hover:bg-paper-sunken/60 flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm"
+                >
+                  <span>
+                    <span className="spec font-medium">{order.orderNumber}</span>
+                    <span className="text-ink-muted">
+                      {" "}
+                      ·{" "}
+                      {order.user?.company?.companyName ??
+                        order.user?.name ??
+                        order.contactName ??
+                        "—"}
+                    </span>
+                  </span>
+                  <span className="text-flame-600 font-medium">{nextAction(order)} →</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="panel overflow-hidden">
         <div className="border-line flex items-center justify-between border-b px-4 py-3">
