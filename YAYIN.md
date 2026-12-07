@@ -49,6 +49,17 @@ fazlasıyla yeter; dolarsa Supabase'e taşımak yarım saatlik iş.
 Supabase Storage S3 uyumlu olduğu için kodda değişiklik gerekmiyor; sadece
 aşağıdaki değişkenleri doldurmak yeterli.
 
+### Büyük dosyalar ve doğrudan yükleme
+
+Tasarım dosyaları (100 MB'a kadar) tarayıcıdan **doğrudan** depoya yüklenir;
+uygulama sunucusunun istek sınırına (Vercel'de ~4,5 MB) takılmaz. Bunun için
+bucket'ın tarayıcıdan gelen `PUT` isteğine izin vermesi (CORS) gerekir.
+
+Doğrudan yükleme olmazsa site otomatik olarak sunucu üzerinden yüklemeye
+düşer; küçük dosyalar yine yüklenir ama Vercel'de 4,5 MB üstü dosyalar hata
+verir. Kontrol: büyük bir PDF yükleyin; tarayıcı konsolunda
+`[yukle] doğrudan yükleme başarısız` görüyorsanız bucket CORS ayarı eksiktir.
+
 ---
 
 ## 4. Vercel
@@ -78,7 +89,7 @@ yayında şema güncel kalır.
 | `S3_BUCKET` | `yaka-ipi` |
 | `S3_ACCESS_KEY_ID` | Supabase S3 access key |
 | `S3_SECRET_ACCESS_KEY` | Supabase S3 secret |
-| `S3_PUBLIC_BASE_URL` | `https://<proje-ref>.supabase.co/storage/v1/object/public/yaka-ipi` |
+| `S3_PUBLIC_BASE_URL` | **Boş bırakın** (bucket private). Dolu olursa ürün görselleri ve şablonlar bu adresten istenir, private bucket'ta açılmaz. Sadece herkese açık ayrı bir bucket kullanılırsa doldurulur. |
 | `NEXT_PUBLIC_SITE_URL` | `https://alanadiniz.com` |
 | `SMTP_HOST` | E-posta sunucusu (örn. `smtp.yandex.com.tr`) |
 | `SMTP_PORT` | `587` (STARTTLS) ya da `465` (SSL) |

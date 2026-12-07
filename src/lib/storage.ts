@@ -3,6 +3,7 @@ import {
   PutObjectCommand,
   GetObjectCommand,
   DeleteObjectCommand,
+  HeadObjectCommand,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { randomUUID } from "node:crypto";
@@ -44,6 +45,12 @@ function getS3(): S3Client {
       region: process.env.S3_REGION ?? "auto",
       endpoint: process.env.S3_ENDPOINT || undefined,
       forcePathStyle: Boolean(process.env.S3_ENDPOINT),
+      // SDK'nın varsayılan CRC32 sağlaması imzalı PUT adresine boş gövdenin
+      // sağlamasını gömüyor; Supabase / R2 gibi S3 uyumlu servisler tarayıcıdan
+      // gelen gerçek dosyayı bu yüzden reddediyor. Sağlama sadece zorunlu
+      // işlemlerde eklensin.
+      requestChecksumCalculation: "WHEN_REQUIRED",
+      responseChecksumValidation: "WHEN_REQUIRED",
       credentials: {
         accessKeyId: process.env.S3_ACCESS_KEY_ID ?? "",
         secretAccessKey: process.env.S3_SECRET_ACCESS_KEY ?? "",
@@ -153,6 +160,71 @@ export async function deleteObject(key: string): Promise<void> {
   } catch {
     // dosya zaten yoksa sorun değil
   }
+}
+
+// ------------------------------------------------------- doğrudan yükleme
+
+/**
+ * Tarayıcının dosyayı sunucudan geçirmeden doğrudan S3'e koyması için süreli
+ * PUT adresi. Büyük baskı dosyaları (100 MB'a kadar) böylece uygulama
+ * sunucusunun istek boyutu sınırına takılmaz. Yerel sürücüde null döner;
+ * çağıran taraf sunucu üzerinden yüklemeye düşer.
+ */
+export async function createUploadUrl(params: {
+  key: string;
+  contentType: string;
+  sizeBytes: number;
+  expiresInSeconds?: number;
+}): Promise<string | null> {
+  if (storageDriver() !== "s3" || !isSafeKey(params.key)) return null;
+  const command = new PutObjectCommand({
+    Bucket: bucket(),
+    Key: params.key,
+    ContentType: params.contentType,
+    ContentLength: params.sizeBytes,
+  });
+  return getSignedUrl(getS3(), command, { expiresIn: params.expiresInSeconds ?? 900 });
+}
+
+/** Nesnenin boyutu — doğrudan yüklemenin gerçekten tamamlandığını doğrulamak için */
+export async function headObject(key: string): Promise<{ sizeBytes: number } | null> {
+  if (!isSafeKey(key)) return null;
+
+  if (storageDriver() === "s3") {
+    try {
+      const result = await getS3().send(new HeadObjectCommand({ Bucket: bucket(), Key: key }));
+      return { sizeBytes: Number(result.ContentLength ?? 0) };
+    } catch {
+      return null;
+    }
+  }
+
+  try {
+    const info = await stat(path.join(LOCAL_ROOT, key));
+    return { sizeBytes: info.size };
+  } catch {
+    return null;
+  }
+}
+
+/** Dosyanın yalnızca başı — PNG/JPEG ölçü ve DPI bilgisi başlıkta durur */
+export async function getObjectStart(key: string, bytes: number): Promise<Buffer | null> {
+  if (!isSafeKey(key)) return null;
+
+  if (storageDriver() === "s3") {
+    try {
+      const result = await getS3().send(
+        new GetObjectCommand({ Bucket: bucket(), Key: key, Range: `bytes=0-${bytes - 1}` }),
+      );
+      const body = await result.Body?.transformToByteArray();
+      return body ? Buffer.from(body) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  const whole = await getObject(key);
+  return whole ? whole.subarray(0, bytes) : null;
 }
 
 /**
