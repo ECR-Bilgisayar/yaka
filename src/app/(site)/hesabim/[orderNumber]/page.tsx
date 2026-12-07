@@ -128,6 +128,16 @@ export default async function CustomerOrderPage({
         <span className="text-ink-muted spec text-sm">
           {order.createdAt.toLocaleDateString("tr-TR")}
         </span>
+        {order.termsAcceptedAt && (
+          <a
+            href={`/hesabim/${order.orderNumber}/sozlesme`}
+            target="_blank"
+            rel="noopener"
+            className="text-ink-soft ml-auto text-sm underline"
+          >
+            Onayladığım sözleşme
+          </a>
+        )}
       </div>
 
       {ORDER_STATUS_META[order.status].hint && (

@@ -22,7 +22,8 @@ claude/faz1-marka-seo-eposta → claude/faz2-siparis-akisi → claude/faz2b-tekl
 → claude/ana-sayfa-revizyon → claude/durum-lint
 → claude/mesafeli-satis-onayi → claude/mesafeli-satis-bireysel (geri alındı)
 → claude/kurumsal-fatura → claude/istek-siniri → claude/hesap-bilgileri
-→ claude/testler → claude/raporlar → claude/sepet-hatirlatma-kaydi   (en güncel)
+→ claude/testler → claude/raporlar → claude/sepet-hatirlatma-kaydi
+→ claude/sozlesme-arsivi   (en güncel)
 ```
 
 Yeni paket eklendi (`nodemailer`): yayın ortamında `pnpm install`.
@@ -42,6 +43,7 @@ Yeni paket eklendi (`nodemailer`): yayın ortamında `pnpm install`.
 | `2026-12-07_z_mesafeli_satis_onayi.sql` | Siparişte sözleşme onayı (tarih + sürüm); eski siparişleri onaylı sayar |
 | `2026-12-07_z2_istek_siniri.sql` | `RateLimit` tablosu (istek sınırlama sayaçları) |
 | `2026-12-07_z3_sepet_hatirlatma_kaydi.sql` | `CartReminder` tablosu (gönderilen sepet hatırlatmaları ve sonuçları) |
+| `2026-12-07_z4_sozlesme_arsivi.sql` | `TermsSnapshot` tablosu + `Order.termsSnapshotId` (onaylanan sözleşme metninin arşivi) |
 
 - Hepsi tekrar çalıştırılabilir; var olan veriye dokunmaz.
 - Tablo/kolon değişiklikleri `prisma/migrations/` altında da var ve
@@ -69,7 +71,8 @@ tasarım dosyaları doğrudan depoya yükleniyor. Ayrıntı: YAYIN.md.
 
 - **Fiyatlar** — kademeler ve seçenek farkları (girilene kadar site "Teklif alın" der,
   ana sayfadaki fiyat bölümü görünmez)
-- **Ayarlar** — şirket bilgileri, iletişim e-postası/telefonu, bildirim e-postası,
+- **Ayarlar** — şirket bilgileri (ünvan, vergi dairesi/no, adres — sözleşme
+  belgesinde satıcı olarak görünür; boşsa yalnızca marka adı yazar), iletişim e-postası/telefonu, bildirim e-postası,
   havale hesapları, kargo firması ve ücretleri, üretim süresi, GA4 kimliği,
   sepet hatırlatma (varsayılan kapalı)
 - **İçerik** — mesafeli satış, KVKK, iade, gizlilik, çerez politikası metinleri; SSS
@@ -122,6 +125,14 @@ Sepet → Sipariş (havale) → Havale bildirimi (+dekont) → Yönetici onayı
   sözleşmeyi onaylar; onay olmadan havale bildirimi ve baskı onayı yapılamaz
   (sunucu da reddeder). Sitedeki siparişlerde onay ödeme adımında verilir.
   Her iki durumda onay tarihi ve sözleşme sürümü siparişe yazılır
+- **Sözleşme arşivi:** onay anında sözleşme metni ve satıcı bilgileri (Ayarlar ›
+  şirket ünvanı, vergi, adres, iletişim) olduğu gibi saklanır; panelden metin
+  değişse de eski siparişin onayladığı metin kalır. Siparişe özel belge (taraflar,
+  ürünler ve bedel, teslimat/fatura, metin) müşteriye HTML ek olarak e-postayla
+  gider — sitedeki siparişte sipariş e-postasında, tekliften açılanda onaydan
+  hemen sonra. Müşteri sipariş sayfasından ("Onayladığım sözleşme"), yönetici
+  sipariş detayından açar; yazdırılabilir. Arşivden önce onaylanan siparişlerde
+  belge, metnin saklanmadığını ve onaylanan sürümü belirtir
 - **Kurumsal fatura bilgileri:** tekliften açılan siparişte kurumsal müşteri aynı
   adımda firma ünvanı, vergi dairesi, vergi/TC no, fatura adresi (ve e-Fatura)
   girer; siparişe dondurulur, firma profiline kaydedilir. Girilmeden ödeme ve
@@ -238,9 +249,9 @@ AWAITING_PAYMENT → PAYMENT_RECEIVED → PROOF_PENDING → PROOF_SENT
 - **Doğrulama:** her iş yerel PostgreSQL + sahte SMTP alıcısı + Playwright ile
   uçtan uca denendi; `pnpm build`, `pnpm typecheck` ve `pnpm lint` hatasız.
 - **Otomatik testler:** `pnpm test` (Node'un yerleşik test koşucusu, ek paket
-  yok). 52 test: para/KDV hesabı, fiyat kademeleri ve opsiyon/kurulum
+  yok). 55 test: para/KDV hesabı, fiyat kademeleri ve opsiyon/kurulum
   ücretleri, sipariş durum geçişleri, onay/fatura kuralları, açılış sayfaları,
-  bot tuzağı, görsel boyut okuma, rapor hesapları (dönem, Türkiye saati, dağılımlar, teslim/onay süreleri, CSV). `src/lib/rate-limit.db.test.ts` gerçek
+  bot tuzağı, görsel boyut okuma, rapor hesapları (dönem, Türkiye saati, dağılımlar, teslim/onay süreleri, CSV), sözleşme belgesi ve arşiv anahtarı. `src/lib/rate-limit.db.test.ts` gerçek
   veritabanı ister; `DATABASE_URL` yoksa atlanır.
 - **Testlerin bulduğu hata (düzeltildi):** panelden ara bir fiyat kademesi
   silinirse ya da adet ilk kademenin altında kalırsa `resolveTier` üst sınırı

@@ -7,8 +7,12 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { canDeclareTransfer, transitionOrder } from "@/lib/order-workflow";
-import { notifyProofAnswered, notifyTransferDeclared } from "@/lib/notifications";
-import { currentTerms } from "@/lib/terms";
+import {
+  notifyProofAnswered,
+  notifyTermsAccepted,
+  notifyTransferDeclared,
+} from "@/lib/notifications";
+import { acceptTerms } from "@/lib/terms";
 import {
   awaitsCustomerConfirmation,
   isValidTaxNumber,
@@ -266,7 +270,6 @@ export async function confirmOrder(payload: unknown): Promise<ActionResult> {
     return { ok: false, error: "Fatura bilgilerini doldurun." };
   }
 
-  const terms = needsTerms ? await currentTerms() : null;
   const billing: CorporateBilling | null = needsBilling ? data.billing! : null;
   const notes = [
     needsTerms && "Mesafeli satış sözleşmesini onayladınız.",
@@ -274,10 +277,12 @@ export async function confirmOrder(payload: unknown): Promise<ActionResult> {
   ].filter(Boolean);
 
   await prisma.$transaction(async (tx) => {
+    // Onaylanan metin arşivlenir ve siparişe bağlanır (bkz. terms.ts)
+    const terms = needsTerms ? await acceptTerms(tx) : null;
     await tx.order.update({
       where: { id: order.id },
       data: {
-        ...(terms ? { termsAcceptedAt: new Date(), termsVersion: terms.version } : {}),
+        ...(terms ?? {}),
         ...(billing ? { billingSnapshot: { title: billing.companyName, ...billing } } : {}),
       },
     });
@@ -306,5 +311,7 @@ export async function confirmOrder(payload: unknown): Promise<ActionResult> {
   });
 
   refresh(order.orderNumber, order.id);
+  // Onaylanan sözleşme müşteriye e-postayla gönderilir
+  if (needsTerms) after(() => notifyTermsAccepted(order.id));
   return { ok: true };
 }

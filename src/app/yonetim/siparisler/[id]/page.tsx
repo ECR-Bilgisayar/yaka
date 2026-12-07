@@ -261,6 +261,15 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
                   {order.termsAcceptedAt ? (
                     <span className="text-sage-600">
                       Onaylandı · {order.termsAcceptedAt.toLocaleString("tr-TR")}
+                      <br />
+                      <a
+                        href={`/yonetim/siparisler/${order.id}/sozlesme`}
+                        target="_blank"
+                        rel="noopener"
+                        className="text-flame-600 underline"
+                      >
+                        Onaylanan sözleşmeyi aç
+                      </a>
                     </span>
                   ) : (
                     <span className="text-amber-line">

@@ -446,6 +446,10 @@ model Order {
   termsAcceptedAt DateTime?
   /// Onaylanan sözleşmenin sürümü (sözleşme sayfasının son güncellenme anı)
   termsVersion    String?
+  /// Onaylanan metnin arşiv kopyası (metin + satıcı bilgileri, o anki haliyle).
+  /// Arşivden önce onaylanan siparişlerde boş.
+  termsSnapshotId String?
+  termsSnapshot   TermsSnapshot? @relation(fields: [termsSnapshotId], references: [id], onDelete: Restrict)
 
   /// Söz verilen teslim tarihi — üretim süresi netleşince otomatik hesaplanır
   promisedAt DateTime?
@@ -469,6 +473,7 @@ model Order {
   @@index([userId])
   @@index([status])
   @@index([createdAt])
+  @@index([termsSnapshotId])
 }
 
 model OrderItem {
@@ -653,6 +658,23 @@ model QuoteRequest {
   updatedAt DateTime @updatedAt
 
   @@index([status, createdAt])
+}
+
+/// Mesafeli satış sözleşmesinin onaylanan hali. Panelden metin değişse de
+/// her siparişin hangi metni onayladığı kalır. Aynı metin + satıcı bilgisi
+/// tek kayıt (hash), siparişler ona bağlanır. Silinmez, değiştirilmez.
+model TermsSnapshot {
+  id      String @id @default(cuid())
+  /// sha256(başlık + metin + satıcı bilgileri)
+  hash    String @unique
+  title   String
+  content String @db.Text
+  /// Satıcı: { name, taxOffice, taxNumber, address, email, phone }
+  seller  Json
+
+  orders Order[]
+
+  createdAt DateTime @default(now())
 }
 
 /// Ana sayfada indirilebilir şablon ve örnek tasarım dosyaları

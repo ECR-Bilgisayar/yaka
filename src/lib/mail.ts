@@ -52,6 +52,8 @@ export type MailMessage = {
    * başlıkları yazılır. `oneClickUrl` RFC 8058 tek tık (POST) adresidir.
    */
   unsubscribe?: { pageUrl: string; oneClickUrl: string };
+  /** Dosya ekleri (ör. onaylanan sözleşme) */
+  attachments?: Array<{ filename: string; content: string; contentType: string }>;
 };
 
 export async function sendMail(message: MailMessage): Promise<boolean> {
@@ -75,6 +77,7 @@ export async function sendMail(message: MailMessage): Promise<boolean> {
       subject: `${message.subject} · ${SITE_NAME}`,
       text: renderText(message),
       html: renderHtml(message),
+      attachments: message.attachments,
       ...(message.unsubscribe
         ? {
             headers: {

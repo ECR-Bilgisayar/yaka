@@ -3,6 +3,20 @@ import { formatLira } from "@/lib/money";
 import { ORDER_STATUS_META } from "@/lib/order-status";
 import { sendAdminMail, sendMail } from "@/lib/mail";
 import type { OrderStatus } from "@/generated/prisma/enums";
+import { contractFileName, loadContract, renderContractHtml } from "@/lib/contract";
+
+/** Onaylanmış sözleşme varsa e-posta eki olarak */
+async function contractAttachment(orderId: string) {
+  const loaded = await loadContract({ id: orderId });
+  if (!loaded?.contract) return undefined;
+  return [
+    {
+      filename: contractFileName(loaded.contract.orderNumber),
+      content: renderContractHtml(loaded.contract),
+      contentType: "text/html; charset=utf-8",
+    },
+  ];
+}
 
 /**
  * Sipariş ve teklif e-postaları.
@@ -98,6 +112,14 @@ export async function notifyOrderPlaced(
       "Ödemeniz bize ulaştığında baskı öncesi onay görselinizi hazırlayıp gönderiyoruz; onayınız olmadan üretime başlamıyoruz.",
     );
 
+    // Sitedeki siparişte sözleşme ödeme adımında onaylandı: onaylanan metin ekte
+    const attachments = order.termsAcceptedAt ? await contractAttachment(order.id) : undefined;
+    if (attachments) {
+      paragraphs.push(
+        "Onayladığınız mesafeli satış sözleşmesi ektedir; sipariş sayfanızdan da her zaman görüntüleyebilirsiniz.",
+      );
+    }
+
     await sendMail({
       to: customerEmail,
       subject: options.fromQuote
@@ -108,6 +130,7 @@ export async function notifyOrderPlaced(
       action: options.inviteHref
         ? { label: "Şifremi belirle", href: options.inviteHref }
         : { label: "Siparişi görüntüle", href: `/hesabim/${order.orderNumber}` },
+      attachments,
     });
   }
 
@@ -366,5 +389,39 @@ export async function notifyProofAnswered(proofId: string) {
     ],
     action: { label: "Panelde aç", href: `/yonetim/siparisler/${proof.order.id}` },
     replyTo: proof.order.contactEmail ?? proof.order.user?.email ?? undefined,
+  });
+}
+
+/**
+ * Tekliften açılan siparişte müşteri sözleşmeyi sipariş sayfasında onayladı:
+ * onaylanan metin e-postayla gönderilir (kalıcı kopya).
+ */
+export async function notifyTermsAccepted(orderId: string) {
+  const order = await prisma.order.findUnique({
+    where: { id: orderId },
+    select: {
+      orderNumber: true,
+      contactEmail: true,
+      contactName: true,
+      user: { select: { name: true, email: true } },
+    },
+  });
+  const to = order?.contactEmail ?? order?.user?.email;
+  if (!order || !to) return;
+
+  const attachments = await contractAttachment(orderId);
+  await sendMail({
+    to,
+    subject: `Mesafeli satış sözleşmeniz — ${order.orderNumber}`,
+    paragraphs: [
+      `Merhaba ${order.user?.name ?? order.contactName ?? ""},`,
+      `${order.orderNumber} numaralı siparişiniz için mesafeli satış sözleşmesini onayladınız. ${
+        attachments
+          ? "Onayladığınız sözleşme ektedir; saklamanızı öneririz."
+          : "Sözleşmeyi sipariş sayfanızdan görüntüleyebilirsiniz."
+      }`,
+    ],
+    action: { label: "Siparişi görüntüle", href: `/hesabim/${order.orderNumber}` },
+    attachments,
   });
 }
