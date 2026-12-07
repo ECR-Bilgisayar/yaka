@@ -53,6 +53,11 @@ const GROUPS: Array<{ title: string; hint?: string; keys: string[] }> = [
     hint: "Kimlik girilince Google etiketi siteye eklenir; yalnızca çerez bandında “Kabul et” diyen ziyaretçilerde çalışır. Ürün görüntüleme, sepete ekleme, ödemeye başlama, sipariş (purchase), teklif talebi ve kayıt olayları gönderilir. Biçimi hatalı kimlik yok sayılır.",
     keys: ["ga_measurement_id", "google_ads_id"],
   },
+  {
+    title: "Sepet hatırlatma",
+    hint: "Sepetinde ürün bırakıp sipariş vermeyen üyelere tek bir hatırlatma e-postası gider (72 saatten eski sepetlere gönderilmez). Her e-postada ret bağlantısı vardır; çıkan müşteriye bir daha gönderilmez. Kurumsal (tacir/esnaf) alıcılara önceden onay gerekmez; bireysel müşteriler için hukuk danışmanınıza teyit ettirin. Çalışması için sunucuda CRON_SECRET tanımlı olmalı.",
+    keys: ["abandoned_cart_enabled", "abandoned_cart_delay_hours"],
+  },
 ];
 
 export default async function SettingsPage() {

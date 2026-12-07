@@ -241,6 +241,12 @@ async function seedSettings() {
     },
     { key: "ga_measurement_id", value: null, label: "Google Analytics 4 ölçüm kimliği (G-…)" },
     { key: "google_ads_id", value: null, label: "Google Ads etiket kimliği (AW-…, isteğe bağlı)" },
+    { key: "abandoned_cart_enabled", value: false, label: "Terk edilen sepet hatırlatması açık" },
+    {
+      key: "abandoned_cart_delay_hours",
+      value: 3,
+      label: "Sepete son dokunuştan kaç saat sonra hatırlatılsın",
+    },
   ];
 
   for (const setting of settings) {

@@ -23,6 +23,7 @@ const NUMERIC_KEYS = new Set([
   "included_revisions",
   "shipping_flat_fee",
   "free_shipping_threshold",
+  "abandoned_cart_delay_hours",
 ]);
 
 export function SettingsForm({ groups }: { groups: Group[] }) {

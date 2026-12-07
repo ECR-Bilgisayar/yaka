@@ -96,10 +96,26 @@ yayında şema güncel kalır.
 | `SMTP_USER` / `SMTP_PASSWORD` | Gönderen posta kutusunun bilgileri |
 | `MAIL_FROM` | `Logolu Yaka İpi <bilgi@logoluyakaipi.com>` |
 | `MAIL_ADMIN_TO` | *(isteğe bağlı)* Panelde bildirim adresi boşsa kullanılır |
+| `CRON_SECRET` | `openssl rand -base64 32` çıktısı — sepet hatırlatma görevi için |
 
 5. **Deploy**
 
 ---
+
+### Zamanlanmış görev (sepet hatırlatma)
+
+`vercel.json` içindeki görev her gün 10:00'da (TSİ) `/api/cron/sepet-hatirlatma`
+adresini çağırır; Vercel `CRON_SECRET` değerini başlıkta kendisi gönderir.
+Özellik panelden açılana kadar (Ayarlar › Sepet hatırlatma) görev hiçbir şey
+göndermez. Vercel Pro planındaysanız `schedule` değerini saatlik
+(`0 * * * *`) yaparak hatırlatmayı daha zamanında gönderebilirsiniz; Hobby
+planı günde bir çalıştırmaya izin verir.
+
+Vercel dışı bir sunucuda aynı adresi bir zamanlayıcıyla çağırın:
+
+```bash
+curl -H "Authorization: Bearer $CRON_SECRET" https://alanadiniz.com/api/cron/sepet-hatirlatma
+```
 
 ## 5. İlk veriyi yükle
 

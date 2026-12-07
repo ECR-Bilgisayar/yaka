@@ -19,6 +19,7 @@ export const RESERVED_SLUGS = [
   "kayit",
   "sifremi-unuttum",
   "sifre-yenile",
+  "e-posta-tercihi",
   "yonetim",
   "api",
   "sitemap.xml",

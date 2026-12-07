@@ -41,6 +41,9 @@ model User {
   /// Kademe fiyatın üstüne uygulanan müşteriye özel indirim yüzdesi
   discountRate Decimal? @db.Decimal(5, 2)
 
+  /// Hatırlatma e-postalarından (terk edilen sepet) çıktı — ret hakkı
+  remindersOptOut Boolean @default(false)
+
   company   CompanyProfile?
   addresses Address[]
   orders    Order[]
@@ -311,6 +314,10 @@ model Cart {
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   items CartItem[]
+
+  /// Terk edilen sepet hatırlatması en son ne zaman gönderildi. Sepete bundan
+  /// sonra dokunulmadıkça ikinci hatırlatma gitmez.
+  reminderSentAt DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

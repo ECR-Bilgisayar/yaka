@@ -46,6 +46,12 @@ export type MailMessage = {
   /** Tablo halinde gösterilecek satırlar (sipariş özeti gibi) */
   rows?: Array<[string, string]>;
   replyTo?: string;
+  /**
+   * Ticari/hatırlatma iletilerinde ret bağlantısı: footer'a eklenir ve
+   * e-posta istemcilerinin "abonelikten çık" düğmesi için List-Unsubscribe
+   * başlıkları yazılır. `oneClickUrl` RFC 8058 tek tık (POST) adresidir.
+   */
+  unsubscribe?: { pageUrl: string; oneClickUrl: string };
 };
 
 export async function sendMail(message: MailMessage): Promise<boolean> {
@@ -69,6 +75,14 @@ export async function sendMail(message: MailMessage): Promise<boolean> {
       subject: `${message.subject} · ${SITE_NAME}`,
       text: renderText(message),
       html: renderHtml(message),
+      ...(message.unsubscribe
+        ? {
+            headers: {
+              "List-Unsubscribe": `<${absolute(message.unsubscribe.oneClickUrl)}>`,
+              "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+            },
+          }
+        : {}),
     });
     return true;
   } catch (error) {
@@ -110,6 +124,9 @@ function renderText(message: MailMessage) {
   }
   if (message.action) parts.push(`${message.action.label}: ${absolute(message.action.href)}`);
   parts.push(`—\n${SITE_NAME}\n${siteUrl("/")}`);
+  if (message.unsubscribe) {
+    parts.push(`Bu hatırlatmaları almak istemiyorsanız: ${absolute(message.unsubscribe.pageUrl)}`);
+  }
   return parts.join("\n\n");
 }
 
@@ -166,6 +183,10 @@ ${paragraphs}${rows}${action}
     siteUrl("/")
       .replace(/^https?:\/\//, "")
       .replace(/\/$/, ""),
-  )}</a></td></tr>
+  )}</a>${
+    message.unsubscribe
+      ? `<br><a href="${escapeHtml(absolute(message.unsubscribe.pageUrl))}" style="color:#7c8d93">Bu hatırlatmaları almak istemiyorum</a>`
+      : ""
+  }</td></tr>
 </table></td></tr></table></body></html>`;
 }

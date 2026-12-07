@@ -17,6 +17,7 @@ export default function robots(): MetadataRoute.Robots {
         "/kayit",
         "/sifremi-unuttum",
         "/sifre-yenile",
+        "/e-posta-tercihi",
         "/api/",
       ],
     },
