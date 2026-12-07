@@ -7,6 +7,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { loadSettings, taxRate, readNumber } from "@/lib/settings";
 import { formatPrintSize } from "@/lib/measure";
 import { SITE_NAME, jsonLd, siteUrl } from "@/lib/site";
+import { ProductGallery } from "@/components/product-gallery";
 import { Configurator, type ConfiguratorProduct } from "./_components/configurator";
 
 export async function generateMetadata({
@@ -43,7 +44,10 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       where: { slug },
       include: {
         priceTiers: { orderBy: { minQuantity: "asc" } },
-        images: { orderBy: { sortOrder: "asc" }, select: { url: true } },
+        images: {
+          orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+          select: { url: true, alt: true },
+        },
         options: {
           orderBy: { sortOrder: "asc" },
           include: {
@@ -159,18 +163,30 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         <Configurator
           product={data}
           taxRate={taxRate(settings)}
-          discountRate={customer?.discountRate === null ? null : Number(customer?.discountRate ?? 0) || null}
+          discountRate={
+            customer?.discountRate === null ? null : Number(customer?.discountRate ?? 0) || null
+          }
           productionDays={readNumber(settings, "production_days")}
           isLoggedIn={Boolean(user)}
           templates={templates}
         />
       </div>
 
-      {product.description && (
-        <section className="panel mt-8 max-w-3xl px-5 py-5">
-          <h2 className="text-lg font-semibold">Ürün detayı</h2>
-          <p className="text-ink-soft mt-2 whitespace-pre-line">{product.description}</p>
-        </section>
+      {(product.images.length > 0 || product.description) && (
+        <div className="mt-10 grid items-start gap-8 lg:grid-cols-2">
+          {product.images.length > 0 && (
+            <section>
+              <h2 className="mb-3 text-lg font-semibold">Üretimden görüntüler</h2>
+              <ProductGallery images={product.images} productName={product.name} />
+            </section>
+          )}
+          {product.description && (
+            <section className="panel px-5 py-5">
+              <h2 className="text-lg font-semibold">Ürün detayı</h2>
+              <p className="text-ink-soft mt-2 whitespace-pre-line">{product.description}</p>
+            </section>
+          )}
+        </div>
       )}
     </div>
   );

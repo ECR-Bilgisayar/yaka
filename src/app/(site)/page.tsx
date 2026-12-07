@@ -12,7 +12,14 @@ export default async function HomePage() {
     prisma.product.findMany({
       where: { isActive: true },
       orderBy: { sortOrder: "asc" },
-      include: { priceTiers: { orderBy: { minQuantity: "asc" } } },
+      include: {
+        priceTiers: { orderBy: { minQuantity: "asc" } },
+        images: {
+          orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+          take: 1,
+          select: { url: true, alt: true },
+        },
+      },
     }),
     prisma.downloadableFile.findMany({
       where: { isActive: true },
@@ -53,8 +60,8 @@ export default async function HomePage() {
             </p>
 
             <p className="lede mt-7 max-w-lg">
-              Şablonu indirin, tasarımınızı yükleyin, baskı öncesi onayı verin.{" "}
-              {minQuantity} adetten başlıyoruz — üretip kapınıza teslim ediyoruz.
+              Şablonu indirin, tasarımınızı yükleyin, baskı öncesi onayı verin. {minQuantity}{" "}
+              adetten başlıyoruz — üretip kapınıza teslim ediyoruz.
             </p>
 
             <div className="mt-9 flex flex-wrap gap-3">
@@ -146,6 +153,7 @@ export default async function HomePage() {
               size={formatPrintSize(product.kind, product.printWidthMm, product.printHeightMm)}
               minQuantity={product.minQuantity}
               startingPrice={startingPrice(product.priceTiers)}
+              cover={product.images[0] ?? null}
             />
           ))}
         </div>
@@ -169,6 +177,7 @@ export default async function HomePage() {
                   size={formatPrintSize(product.kind, product.printWidthMm, product.printHeightMm)}
                   minQuantity={product.minQuantity}
                   startingPrice={startingPrice(product.priceTiers)}
+                  cover={product.images[0] ?? null}
                 />
               ))}
             </div>
@@ -343,7 +352,9 @@ function ProductCard({
   size,
   minQuantity,
   startingPrice,
+  cover,
 }: {
+  cover?: { url: string; alt: string | null } | null;
   index: number;
   slug: string;
   name: string;
@@ -353,31 +364,43 @@ function ProductCard({
   startingPrice: number | null;
 }) {
   return (
-    <Link href={`/urun/${slug}`} className="panel lift group block px-6 py-6">
-      <div className="flex items-start justify-between gap-4">
-        <span className="spec text-ink-muted text-xs">
-          {String(index).padStart(2, "0")}
-        </span>
-        {size && <span className="badge">{size}</span>}
-      </div>
+    <Link href={`/urun/${slug}`} className="panel lift group block overflow-hidden">
+      {cover && (
+        <div className="border-line bg-paper-sunken border-b">
+          {/* eslint-disable-next-line @next/next/no-img-element -- depolama adresi */}
+          <img
+            src={cover.url}
+            alt={cover.alt ?? name}
+            loading="lazy"
+            className="aspect-[16/9] w-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
+          />
+        </div>
+      )}
+      <div className="px-6 py-6">
+        <div className="flex items-start justify-between gap-4">
+          <span className="spec text-ink-muted text-xs">{String(index).padStart(2, "0")}</span>
+          {size && <span className="badge">{size}</span>}
+        </div>
 
-      <h3 className="mt-6 text-3xl">{name}</h3>
-      {summary && <p className="text-ink-soft mt-3 max-w-sm text-sm leading-relaxed">{summary}</p>}
-
-      <div className="border-line-soft mt-8 flex items-end justify-between border-t pt-4">
-        <span className="spec text-ink-muted text-xs">min {minQuantity} adet</span>
-        {startingPrice !== null ? (
-          <span className="text-right">
-            <span className="spec text-ink text-xl font-medium">
-              {formatLira(startingPrice)}
-            </span>
-            <span className="text-ink-muted ml-1 text-xs">/ adet&apos;ten</span>
-          </span>
-        ) : (
-          <span className="text-flame-600 text-sm font-medium">
-            Teklif alın <span className="inline-block transition-transform group-hover:translate-x-1">→</span>
-          </span>
+        <h3 className="mt-6 text-3xl">{name}</h3>
+        {summary && (
+          <p className="text-ink-soft mt-3 max-w-sm text-sm leading-relaxed">{summary}</p>
         )}
+
+        <div className="border-line-soft mt-8 flex items-end justify-between border-t pt-4">
+          <span className="spec text-ink-muted text-xs">min {minQuantity} adet</span>
+          {startingPrice !== null ? (
+            <span className="text-right">
+              <span className="spec text-ink text-xl font-medium">{formatLira(startingPrice)}</span>
+              <span className="text-ink-muted ml-1 text-xs">/ adet&apos;ten</span>
+            </span>
+          ) : (
+            <span className="text-flame-600 text-sm font-medium">
+              Teklif alın{" "}
+              <span className="inline-block transition-transform group-hover:translate-x-1">→</span>
+            </span>
+          )}
+        </div>
       </div>
     </Link>
   );

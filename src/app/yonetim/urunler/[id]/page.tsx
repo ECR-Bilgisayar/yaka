@@ -3,18 +3,18 @@ import { notFound } from "next/navigation";
 
 import { prisma } from "@/lib/prisma";
 import { ProductForm } from "../_components/product-form";
+import { ProductImages } from "../_components/product-images";
 
-export default async function EditProductPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+export default async function EditProductPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
 
   const [product, options] = await Promise.all([
     prisma.product.findUnique({
       where: { id },
-      include: { options: true },
+      include: {
+        options: true,
+        images: { orderBy: [{ sortOrder: "asc" }, { id: "asc" }] },
+      },
     }),
     prisma.option.findMany({
       orderBy: { sortOrder: "asc" },
@@ -70,6 +70,12 @@ export default async function EditProductPage({
           code: option.code,
           valueCount: option._count.values,
         }))}
+      />
+
+      <ProductImages
+        productId={product.id}
+        productName={product.name}
+        images={product.images.map((image) => ({ id: image.id, url: image.url, alt: image.alt }))}
       />
     </div>
   );
