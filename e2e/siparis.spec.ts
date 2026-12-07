@@ -77,6 +77,8 @@ test("onay görseli gönderilir, müşteri onaylar", async ({ browser }) => {
   await proof.locator("input[type=checkbox]").check();
   await approve.click();
   await expect(customer.locator("span.badge", { hasText: "Onaylandı" }).first()).toBeVisible();
+  // Onayla üretim başlar: panelde girilen üretim süresine göre tahmini kargo tarihi
+  await expect(customer.locator("text=Tahmini kargoya veriliş")).toBeVisible();
 });
 
 test("kargo bilgisi girilir, müşteri takip eder", async ({ browser }) => {

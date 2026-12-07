@@ -94,6 +94,19 @@ async function seedOptions() {
         { code: "yes", label: "Evet, yaka poşeti ekle", sortOrder: 2 },
       ],
     },
+    {
+      // Ekspres seçeneği kapalı başlar: panelde Seçenekler'den ücreti girilip
+      // açılınca ürün sayfasında görünür (süre Ayarlar › ekspres üretim süresi)
+      code: "production_speed",
+      label: "Üretim süresi",
+      inputType: "SELECT" as const,
+      helpText: "Ekspres üretimde siparişiniz sıradaki işlerin önüne alınır.",
+      sortOrder: 60,
+      values: [
+        { code: "standard", label: "Standart", sortOrder: 1, isDefault: true },
+        { code: "express", label: "Ekspres", sortOrder: 2, isActive: false },
+      ],
+    },
   ];
 
   const result: Record<string, string> = {};
@@ -127,6 +140,7 @@ async function seedOptions() {
           label: value.label,
           sortOrder: value.sortOrder,
           isDefault: "isDefault" in value ? Boolean(value.isDefault) : false,
+          isActive: "isActive" in value ? Boolean(value.isActive) : true,
           // Fiyat farkları panelden girilecek
           unitPriceDelta: 0,
           setupFee: 0,
@@ -186,7 +200,7 @@ async function seedProduct(
         productId: product.id,
         optionId,
         sortOrder: index,
-        isRequired: code !== "accessory" && code !== "card_pouch",
+        isRequired: code !== "accessory" && code !== "card_pouch" && code !== "production_speed",
       },
     });
   }
@@ -216,7 +230,7 @@ async function seedSettings() {
     { key: "tax_rate", value: 20, label: "KDV oranı (%)" },
     { key: "prices_include_tax", value: false, label: "Fiyatlar KDV dahil gösterilsin mi" },
     { key: "min_order_quantity", value: 50, label: "Minimum sipariş adedi" },
-    { key: "production_days", value: null, label: "Standart üretim süresi (iş günü)" },
+    { key: "production_days", value: 5, label: "Standart üretim süresi (iş günü)" },
     { key: "express_production_days", value: null, label: "Ekspres üretim süresi (iş günü)" },
     { key: "shipping_carrier", value: null, label: "Anlaşmalı kargo firması" },
     { key: "shipping_note", value: null, label: "Kargo açıklaması (sitede gösterilir)" },
@@ -246,7 +260,7 @@ async function seedSettings() {
     },
     { key: "ga_measurement_id", value: null, label: "Google Analytics 4 ölçüm kimliği (G-…)" },
     { key: "google_ads_id", value: null, label: "Google Ads etiket kimliği (AW-…, isteğe bağlı)" },
-    { key: "abandoned_cart_enabled", value: false, label: "Terk edilen sepet hatırlatması açık" },
+    { key: "abandoned_cart_enabled", value: true, label: "Terk edilen sepet hatırlatması açık" },
     {
       key: "abandoned_cart_delay_hours",
       value: 3,
@@ -358,7 +372,7 @@ async function main() {
       printWidthMm: 900,
       sortOrder: 1,
     },
-    ["width", "print_side", "print_tech", "accessory"],
+    ["width", "print_side", "print_tech", "accessory", "production_speed"],
     optionIds,
   );
 
@@ -372,7 +386,7 @@ async function main() {
       printWidthMm: 920,
       sortOrder: 2,
     },
-    ["width", "print_side", "print_tech", "accessory"],
+    ["width", "print_side", "print_tech", "accessory", "production_speed"],
     optionIds,
   );
 
@@ -386,7 +400,7 @@ async function main() {
       printHeightMm: 130,
       sortOrder: 3,
     },
-    ["print_side"],
+    ["print_side", "production_speed"],
     optionIds,
   );
 
@@ -401,7 +415,7 @@ async function main() {
       printHeightMm: 140,
       sortOrder: 4,
     },
-    ["print_side", "card_pouch"],
+    ["print_side", "card_pouch", "production_speed"],
     optionIds,
   );
 

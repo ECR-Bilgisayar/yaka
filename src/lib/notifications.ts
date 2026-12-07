@@ -105,11 +105,11 @@ export async function notifyOrderPlaced(
             .map((account) => `${account.bankName} — ${account.accountHolder}\n${account.iban}`)
             .join("\n\n"),
         );
-        if (cardProvider()) {
+        if (await cardProvider()) {
           paragraphs.push("Dilerseniz sipariş sayfanızdan kartla (3D Secure) da ödeyebilirsiniz.");
         }
       }
-    } else if (cardProvider()) {
+    } else if (await cardProvider()) {
       paragraphs.push(
         `${options.fromQuote ? "Onayınızdan sonra ödemeyi" : "Ödemeyi"} sipariş sayfanızdan kartla (3D Secure) yapabilirsiniz.`,
       );

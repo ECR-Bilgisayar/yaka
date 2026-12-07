@@ -4,7 +4,8 @@ import type { Metadata } from "next";
 
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
-import { loadSettings, taxRate, readNumber } from "@/lib/settings";
+import { loadSettings, taxRate, readBoolean, readNumber } from "@/lib/settings";
+import { EXPRESS_VALUE, PRODUCTION_SPEED_OPTION } from "@/lib/production";
 import { formatPrintSize } from "@/lib/measure";
 import { SITE_NAME, jsonLd, siteUrl } from "@/lib/site";
 import { ProductGallery } from "@/components/product-gallery";
@@ -97,22 +98,33 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       unitPrice: Number(tier.unitPrice),
       requiresQuote: tier.requiresQuote,
     })),
-    options: product.options.map((link) => ({
-      id: link.option.id,
-      code: link.option.code,
-      label: link.option.label,
-      inputType: link.option.inputType,
-      helpText: link.option.helpText,
-      isRequired: link.isRequired,
-      values: link.option.values.map((value) => ({
-        id: value.id,
-        code: value.code,
-        label: value.label,
-        unitPriceDelta: Number(value.unitPriceDelta),
-        setupFee: Number(value.setupFee),
-        isDefault: value.isDefault,
+    // Tek etkin değeri kalan ücretsiz seçenek (ör. ekspres kapalıyken üretim
+    // süresi) seçim sunmuyor; gösterilmez
+    options: product.options
+      .filter(
+        (link) =>
+          link.option.values.length > 1 ||
+          // Tek değer ücretliyse gösterilir: gizlenirse fiyata yansımazdı
+          link.option.values.some(
+            (value) => Number(value.unitPriceDelta) > 0 || Number(value.setupFee) > 0,
+          ),
+      )
+      .map((link) => ({
+        id: link.option.id,
+        code: link.option.code,
+        label: link.option.label,
+        inputType: link.option.inputType,
+        helpText: link.option.helpText,
+        isRequired: link.isRequired,
+        values: link.option.values.map((value) => ({
+          id: value.id,
+          code: value.code,
+          label: productionSpeedLabel(link.option.code, value.code, value.label, settings),
+          unitPriceDelta: Number(value.unitPriceDelta),
+          setupFee: Number(value.setupFee),
+          isDefault: value.isDefault,
+        })),
       })),
-    })),
   };
 
   // Arama sonuçlarında fiyat aralığı — yalnızca sitede gösterilen fiyatlar
@@ -176,6 +188,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         <Configurator
           product={data}
           taxRate={taxRate(settings)}
+          quoteAboveQuantity={readNumber(settings, "quote_threshold_quantity")}
+          pricesIncludeTax={readBoolean(settings, "prices_include_tax", false)}
           discountRate={
             customer?.discountRate === null ? null : Number(customer?.discountRate ?? 0) || null
           }
@@ -203,4 +217,19 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       )}
     </div>
   );
+}
+
+/** Üretim süresi seçeneğinde süre etikete eklenir: "Ekspres · 2 iş günü" */
+function productionSpeedLabel(
+  optionCode: string,
+  valueCode: string,
+  label: string,
+  settings: Record<string, unknown>,
+) {
+  if (optionCode !== PRODUCTION_SPEED_OPTION) return label;
+  const days = readNumber(
+    settings,
+    valueCode === EXPRESS_VALUE ? "express_production_days" : "production_days",
+  );
+  return days ? `${label} · ${days} iş günü` : label;
 }

@@ -28,9 +28,15 @@ function rangeLabel(min: number, max: number | null) {
 export function PriceTable({
   products,
   taxRate,
+  pricesIncludeTax = false,
+  quoteAboveQuantity = null,
 }: {
   products: PriceTableProduct[];
   taxRate: number;
+  /** Panel: birim fiyatlar KDV dahil gösterilsin */
+  pricesIncludeTax?: boolean;
+  /** Panel: bu adedin üstü teklif formuna yönlendirilir */
+  quoteAboveQuantity?: number | null;
 }) {
   const withPrices = products.filter((product) =>
     product.tiers.some((tier) => !tier.requiresQuote && tier.unitPrice > 0),
@@ -60,7 +66,10 @@ export function PriceTable({
               </thead>
               <tbody>
                 {product.tiers.map((tier) => {
-                  const priced = !tier.requiresQuote && tier.unitPrice > 0;
+                  const priced =
+                    !tier.requiresQuote &&
+                    tier.unitPrice > 0 &&
+                    !(quoteAboveQuantity && tier.minQuantity > quoteAboveQuantity);
                   return (
                     <tr key={tier.minQuantity} className="border-line-soft border-t">
                       <td className="spec px-5 py-2.5">
@@ -69,7 +78,11 @@ export function PriceTable({
                       <td className="px-5 py-2.5 text-right">
                         {priced ? (
                           <span className="spec text-ink font-medium">
-                            {formatLira(tier.unitPrice)}
+                            {formatLira(
+                              pricesIncludeTax
+                                ? tier.unitPrice * (1 + taxRate / 100)
+                                : tier.unitPrice,
+                            )}
                           </span>
                         ) : (
                           <Link href="/teklif" className="text-flame-600 hover:underline">
@@ -94,7 +107,8 @@ export function PriceTable({
         ))}
       </div>
       <p className="text-ink-muted mt-3 text-xs">
-        Fiyatlar adet başına, KDV hariçtir (KDV %{taxRate}). İp genişliği, baskı yüzü ve aksesuar
+        Fiyatlar adet başına,{" "}
+        {pricesIncludeTax ? `KDV dahildir (KDV %${taxRate}).` : `KDV hariçtir (KDV %${taxRate}).`} İp genişliği, baskı yüzü ve aksesuar
         seçimine göre adet başına fark eklenebilir; kesin tutarı ürün sayfasında görürsünüz.
       </p>
     </div>

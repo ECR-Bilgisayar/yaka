@@ -50,7 +50,9 @@ export function OperatorLogo({ height = 28, onDark = false }: { height?: number;
       width={Math.round(height * OPERATOR_LOGO_RATIO)}
       height={height}
       className={onDark ? "brightness-0 invert" : undefined}
-      style={{ height, width: "auto" }}
+      // Genişlik de açıkça verilir: "auto" kesirli piksel üretince (89,94)
+      // Next.js yalnızca yüksekliğin değiştiğini sanıp uyarı veriyor
+      style={{ height, width: Math.round(height * OPERATOR_LOGO_RATIO) }}
     />
   );
 }
@@ -77,7 +79,7 @@ export function Brand({
       priority={priority}
       // Koyu zeminde siyah metin okunmaz; logo tek renk beyaza çevrilir
       className={onDark ? "brightness-0 invert" : undefined}
-      style={{ height, width: "auto" }}
+      style={{ height, width: Math.round(height * SITE_LOGO_RATIO) }}
     />
   ) : (
     <Wordmark height={height} onDark={onDark} />

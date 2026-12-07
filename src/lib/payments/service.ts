@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { loadSettings, readBoolean } from "@/lib/settings";
 import { toKurus, toLira } from "@/lib/money";
 import { siteUrl } from "@/lib/site";
 import { transitionOrder } from "@/lib/order-workflow";
@@ -23,9 +24,19 @@ const PROVIDERS: Record<string, CardPaymentProvider> = {
   test: testProvider,
 };
 
-export function cardProvider(): CardPaymentProvider | null {
+/**
+ * Kullanılabilir kart sağlayıcısı. Moka için panelde "Kredi kartı (Moka) ile
+ * ödeme açık" da işaretli olmalı — teknik olarak hazır olsa bile kartla ödeme
+ * panelden kapatılabilsin. Test sağlayıcısı bu ayara bakmaz.
+ */
+export async function cardProvider(): Promise<CardPaymentProvider | null> {
   const provider = PROVIDERS[process.env.PAYMENT_PROVIDER ?? ""];
-  return provider?.isReady() ? provider : null;
+  if (!provider?.isReady()) return null;
+  if (provider.id === "moka") {
+    const settings = await loadSettings(["moka_enabled"]);
+    if (!readBoolean(settings, "moka_enabled", false)) return null;
+  }
+  return provider;
 }
 
 export function providerById(id: string): CardPaymentProvider | null {
@@ -47,7 +58,7 @@ export async function startCardPayment(input: {
   userId: string;
   clientIp: string;
 }): Promise<StartOutcome> {
-  const provider = cardProvider();
+  const provider = await cardProvider();
   if (!provider) return { ok: false, error: "Kartla ödeme şu an kullanılamıyor." };
 
   const order = await prisma.order.findUnique({

@@ -240,24 +240,27 @@ test("teklif dönüşümü", () => {
   assert.equal(result.byStatus.LOST, 1);
 });
 
-test("teslim: ortanca süre ve söz verilen günün sonuna kadar zamanında", () => {
+test("teslim: ortanca süre; hedef gününün sonuna kadar kargoya verilen zamanında", () => {
   const result = summarizeFulfilment([
-    // söz: 10 Aralık; teslim TR 10 Aralık 23:00 → zamanında
+    // hedef: 10 Aralık; kargo TR 10 Aralık 23:00 → zamanında
     {
       paidAt: new Date("2026-12-01T09:00:00Z"),
       deliveredAt: new Date("2026-12-10T20:00:00Z"),
       promisedAt: new Date("2026-12-09T21:00:00Z"),
+      shippedAt: new Date("2026-12-10T20:00:00Z"),
     },
-    // teslim TR 11 Aralık 00:30 → geç
+    // kargo TR 11 Aralık 00:30 → geç
     {
       paidAt: new Date("2026-12-05T09:00:00Z"),
       deliveredAt: new Date("2026-12-10T21:30:00Z"),
       promisedAt: new Date("2026-12-09T21:00:00Z"),
+      shippedAt: new Date("2026-12-10T21:30:00Z"),
     },
     {
       paidAt: null,
       deliveredAt: new Date("2026-12-10T09:00:00Z"),
       promisedAt: null,
+      shippedAt: null,
     },
   ]);
   assert.equal(result.delivered, 3);

@@ -378,7 +378,7 @@ export default async function ReportsPage({
             hint="Ortanca süre"
           />
           <Figure
-            label="Zamanında teslim"
+            label="Zamanında kargo"
             value={
               report.fulfilment.onTimeRate === null
                 ? "—"
@@ -386,8 +386,8 @@ export default async function ReportsPage({
             }
             hint={
               report.fulfilment.withPromise
-                ? `${report.fulfilment.onTime} / ${report.fulfilment.withPromise} söz verilen tarihte`
-                : "Söz verilen tarih girilmiş sipariş yok"
+                ? `${report.fulfilment.onTime} / ${report.fulfilment.withPromise} hedef tarihte kargoya verildi`
+                : "Hedef tarihi olan sipariş yok (üretim süresi panelde girilince hesaplanır)"
             }
           />
           <Figure

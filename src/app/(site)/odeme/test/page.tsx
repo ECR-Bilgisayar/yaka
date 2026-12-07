@@ -16,7 +16,7 @@ export default async function TestPaymentPage({
 }: {
   searchParams: Promise<{ p?: string }>;
 }) {
-  if (cardProvider()?.id !== "test") notFound();
+  if ((await cardProvider())?.id !== "test") notFound();
 
   const { p: paymentId } = await searchParams;
   const payment = paymentId

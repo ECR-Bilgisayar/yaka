@@ -1,5 +1,6 @@
 import type { OrderStatus } from "@/generated/prisma/enums";
 import type { Prisma } from "@/generated/prisma/client";
+import { hasExpress, promisedShipDate } from "@/lib/production";
 
 /**
  * Sipariş durum geçişleri.
@@ -29,6 +30,7 @@ export async function transitionOrder(tx: Tx, input: TransitionInput) {
     where: { id: orderId },
     data: {
       ...data,
+      ...(await promisedAtFor(tx, orderId, status)),
       status,
       ...(status === "DELIVERED" ? { deliveredAt: new Date() } : {}),
     },
@@ -37,6 +39,37 @@ export async function transitionOrder(tx: Tx, input: TransitionInput) {
   await tx.orderEvent.create({
     data: { orderId, status, note, isPublic, actorId },
   });
+}
+
+/**
+ * Üretim başlarken (baskı onayı ya da doğrudan üretime alma) tahmini kargoya
+ * veriliş tarihi bir kez yazılır: panelde girilen üretim süresi, ekspres
+ * seçildiyse ekspres süre (bkz. production.ts). Süre girilmemişse yazılmaz.
+ */
+async function promisedAtFor(tx: Tx, orderId: string, status: OrderStatus) {
+  if (status !== "PROOF_APPROVED" && status !== "IN_PRODUCTION") return {};
+  const order = await tx.order.findUnique({
+    where: { id: orderId },
+    select: { promisedAt: true, items: { select: { selectedOptions: true } } },
+  });
+  if (!order || order.promisedAt) return {};
+
+  // Ayarlar işlemin içinden okunur: bu modül istemci bileşenlerine de
+  // (sabitler için) giriyor, Prisma istemcisini doğrudan içe aktarmamalı
+  const rows = await tx.setting.findMany({
+    where: { key: { in: ["production_days", "express_production_days"] } },
+    select: { key: true, value: true },
+  });
+  const days = (key: string) => {
+    const value = rows.find((row) => row.key === key)?.value;
+    return typeof value === "number" && Number.isFinite(value) ? value : null;
+  };
+  const promisedAt = promisedShipDate(
+    new Date(),
+    { productionDays: days("production_days"), expressDays: days("express_production_days") },
+    hasExpress(order.items),
+  );
+  return promisedAt ? { promisedAt } : {};
 }
 
 /** Proof gönderilebilecek durumlar — ödeme alındıktan sonra, üretimden önce */

@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
-import { NEXT_STATUSES } from "@/lib/order-status";
+import { nextStatuses } from "@/lib/order-status";
 import {
   notifyInvoiceIssued,
   notifyOrderStatusChanged,
@@ -19,7 +19,7 @@ import {
   SHIPPABLE,
   transitionOrder,
 } from "@/lib/order-workflow";
-import { loadSettings, readNumber } from "@/lib/settings";
+import { loadSettings, readBoolean, readNumber } from "@/lib/settings";
 import { OrderStatus } from "@/generated/prisma/enums";
 
 const schema = z.object({
@@ -57,7 +57,12 @@ export async function updateOrderStatus(payload: unknown): Promise<ActionResult>
           : "Onay görselini Baskı öncesi onay bölümünden gönderin.",
     };
   }
-  if (!NEXT_STATUSES[order.status].includes(status)) {
+  const proofRequired = readBoolean(
+    await loadSettings(["proof_required"]),
+    "proof_required",
+    true,
+  );
+  if (!nextStatuses(order.status, { proofRequired }).includes(status)) {
     return {
       ok: false,
       error: "Bu sipariş mevcut durumundan seçilen duruma geçirilemez.",

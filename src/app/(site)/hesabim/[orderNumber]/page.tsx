@@ -14,6 +14,7 @@ import {
 import { formatIban, TRANSFER_STATUS_META } from "@/lib/bank";
 import { canDeclareTransfer, isPastDeadline } from "@/lib/order-workflow";
 import { cardProvider } from "@/lib/payments/service";
+import { loadSettings, readBoolean, readNumber } from "@/lib/settings";
 import { CardPayment } from "./_components/card-payment";
 import { isPreviewableType } from "@/lib/storage-constants";
 import { ReorderButton } from "../_components/reorder-button";
@@ -105,6 +106,18 @@ export default async function CustomerOrderPage({
   const currentStep = CUSTOMER_TIMELINE.indexOf(order.status);
 
   const latestProof = order.proofs[0] ?? null;
+  // Panel › Tasarım hizmetinde dahil revizyon: yalnızca tasarım hizmeti
+  // (SERVICE) içeren siparişlerde gösterilir
+  const includedRevisions = order.items.some((item) => item.product.kind === "SERVICE")
+    ? readNumber(await loadSettings(["included_revisions"]), "included_revisions")
+    : null;
+  const revisionAllowance =
+    includedRevisions !== null
+      ? {
+          included: includedRevisions,
+          used: order.proofs.filter((proof) => proof.status === "REVISION_REQUESTED").length,
+        }
+      : null;
   const awaitingProofAnswer =
     order.status === "PROOF_SENT" && latestProof !== null && latestProof.status === "SENT";
   const olderProofs = awaitingProofAnswer ? order.proofs.slice(1) : order.proofs;
@@ -120,7 +133,7 @@ export default async function CustomerOrderPage({
   const paymentUnderReview = order.status === "AWAITING_PAYMENT" && order.payments.length > 0;
   const canPay = canDeclareTransfer(order) && !needsConfirmation && !paymentUnderReview;
   // Kartla ödeme yalnızca sağlayıcı hazırsa (PAYMENT_PROVIDER, bkz. lib/payments)
-  const card = canPay ? cardProvider() : null;
+  const card = canPay ? await cardProvider() : null;
 
   // Fatura formu, bilinenlerle dolu gelir: firma profili + siparişteki adres
   const knownAddress = (order.billingSnapshot ?? order.shippingSnapshot) as Record<
@@ -151,7 +164,16 @@ export default async function CustomerOrderPage({
       })
     : [];
   // Havale: hesap tanımlıysa ya da sipariş havaleyle açıldıysa
-  const showTransfer = canPay && (accounts.length > 0 || order.paymentMethod === "BANK_TRANSFER");
+  // Panel › Havale/EFT ile ödeme açık; kapalıysa yalnızca kart (varsa)
+  const bankTransferEnabled = readBoolean(
+    await loadSettings(["bank_transfer_enabled"]),
+    "bank_transfer_enabled",
+    true,
+  );
+  const showTransfer =
+    canPay &&
+    (bankTransferEnabled || !card) &&
+    (accounts.length > 0 || order.paymentMethod === "BANK_TRANSFER");
   const showPayment = canPay && (Boolean(card) || showTransfer);
 
   return (
@@ -237,6 +259,19 @@ export default async function CustomerOrderPage({
               );
             })}
           </ol>
+          {order.promisedAt && ["PROOF_APPROVED", "IN_PRODUCTION"].includes(order.status) && (
+            <p className="text-ink-soft mt-4 text-sm">
+              Tahmini kargoya veriliş:{" "}
+              <span className="text-ink font-medium">
+                {order.promisedAt.toLocaleDateString("tr-TR", {
+                  timeZone: "Europe/Istanbul",
+                  day: "numeric",
+                  month: "long",
+                  weekday: "long",
+                })}
+              </span>
+            </p>
+          )}
         </section>
       )}
 
@@ -296,7 +331,17 @@ export default async function CustomerOrderPage({
               Görseli onaylamak için önce yukarıdaki onay adımını tamamlayın.
             </p>
           ) : (
-            <ProofReview orderNumber={order.orderNumber} proofId={latestProof.id} />
+            <>
+              {revisionAllowance && (
+                <p className="text-ink-muted mt-4 text-sm">
+                  Tasarım hizmetinde {revisionAllowance.included} revizyon dahildir; kullanılan:{" "}
+                  {revisionAllowance.used}.
+                  {revisionAllowance.used >= revisionAllowance.included &&
+                    " Ek değişiklikler ücretlendirilebilir; ayrıntı için bize yazın."}
+                </p>
+              )}
+              <ProofReview orderNumber={order.orderNumber} proofId={latestProof.id} />
+            </>
           )}
         </section>
       )}

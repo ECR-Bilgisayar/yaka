@@ -132,7 +132,12 @@ export async function loadReport(period: Period) {
     }),
     prisma.order.findMany({
       where: { deliveredAt: { gte: period.start, lt: period.end } },
-      select: { paidAt: true, deliveredAt: true, promisedAt: true },
+      select: {
+        paidAt: true,
+        deliveredAt: true,
+        promisedAt: true,
+        shipments: { orderBy: { shippedAt: "asc" }, take: 1, select: { shippedAt: true } },
+      },
     }),
     // Dönemde onay verilen siparişlerin durum geçmişi
     prisma.order.findMany({
@@ -207,7 +212,12 @@ export async function loadReport(period: Period) {
     customers: newVsReturning(sales, firstPaidAt, period.start),
     quotes: summarizeQuotes(quotes),
     fulfilment: summarizeFulfilment(
-      delivered.map((order) => ({ ...order, deliveredAt: order.deliveredAt! })),
+      delivered.map((order) => ({
+        paidAt: order.paidAt,
+        deliveredAt: order.deliveredAt!,
+        promisedAt: order.promisedAt,
+        shippedAt: order.shipments[0]?.shippedAt ?? null,
+      })),
     ),
     proofs: summarizeProofs(proofOrders),
     reminders: summarizeReminders(reminders),

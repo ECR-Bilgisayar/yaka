@@ -506,7 +506,10 @@ export function summarizeReminders(rows: ReminderRow[]) {
 export type FulfilmentRow = {
   paidAt: Date | null;
   deliveredAt: Date;
+  /** Tahmini kargoya veriliş (üretim başlarken hesaplanır, bkz. production.ts) */
   promisedAt: Date | null;
+  /** İlk kolinin kargoya verildiği an */
+  shippedAt: Date | null;
 };
 
 export type ProofTimelineRow = {
@@ -526,9 +529,10 @@ function roundDays(ms: number | null) {
 }
 
 /**
- * Teslim edilen siparişler: ödemeden teslime geçen süre (medyan, gün) ve söz
- * verilen tarihte teslim oranı. Söz verilen gün, Türkiye saatiyle o günün
- * sonuna kadar zamanında sayılır.
+ * Teslim edilen siparişler: ödemeden teslime geçen süre (medyan, gün) ve
+ * hedef tarihte kargoya verilme oranı. Hedef gün, Türkiye saatiyle o günün
+ * sonuna kadar zamanında sayılır. (Teslim süresi kargo firmasına bağlı;
+ * bizim elimizdeki kargoya veriliş ölçülür.)
  */
 export function summarizeFulfilment(rows: FulfilmentRow[]) {
   const leadTimes = rows
@@ -536,10 +540,10 @@ export function summarizeFulfilment(rows: FulfilmentRow[]) {
     .map((row) => row.deliveredAt.getTime() - row.paidAt.getTime())
     .filter((ms) => ms >= 0);
 
-  const promised = rows.filter((row) => row.promisedAt);
+  const promised = rows.filter((row) => row.promisedAt && row.shippedAt);
   const onTime = promised.filter((row) => {
     const { y, m, d } = trDate(row.promisedAt!);
-    return row.deliveredAt < trStartOf(y, m, d + 1);
+    return row.shippedAt! < trStartOf(y, m, d + 1);
   }).length;
 
   return {

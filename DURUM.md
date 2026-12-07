@@ -24,7 +24,7 @@ claude/faz1-marka-seo-eposta → claude/faz2-siparis-akisi → claude/faz2b-tekl
 → claude/kurumsal-fatura → claude/istek-siniri → claude/hesap-bilgileri
 → claude/testler → claude/raporlar → claude/sepet-hatirlatma-kaydi
 → claude/sozlesme-arsivi → claude/kvkk-hesap → claude/e2e-testler
-→ claude/fatura-yukleme → claude/moka-altyapi   (en güncel)
+→ claude/fatura-yukleme → claude/moka-altyapi → claude/panel-ayarlari   (en güncel)
 ```
 
 Yeni paket eklendi (`nodemailer`): yayın ortamında `pnpm install`.
@@ -47,6 +47,7 @@ Yeni paket eklendi (`nodemailer`): yayın ortamında `pnpm install`.
 | `2026-12-07_z4_sozlesme_arsivi.sql` | `TermsSnapshot` tablosu + `Order.termsSnapshotId` (onaylanan sözleşme metninin arşivi) |
 | `2026-12-07_z5_hesap_kapatma.sql` | `User.deletedAt` (KVKK hesap kapatma) |
 | `2026-12-07_z6_fatura.sql` | `Invoice` tablosu + dosya türü `INVOICE` (DIA'dan kesilen faturaların yüklenmesi) |
+| `2026-12-07_z7_panel_ayarlari.sql` | Sepet hatırlatmasını açar, üretim süresi 5 iş günü, fuar sayfası metni, "Üretim süresi" seçeneği (ekspres kapalı) |
 
 - Hepsi tekrar çalıştırılabilir; var olan veriye dokunmaz.
 - Tablo/kolon değişiklikleri `prisma/migrations/` altında da var ve
@@ -244,7 +245,7 @@ Veritabanı değişikliği yok; mevcut sipariş, teklif ve durum geçmişinden h
   günlük ya da aylık satış grafiği (tablo görünümüyle); ürün bazında adet ve
   tutar; müşteri tipi, ödeme yöntemi, sipariş kaynağı (site / teklif); en çok
   alan 10 müşteri, ilk kez / tekrar alan üye; teklif dönüşüm oranı; ödemeden
-  teslime ortanca süre, söz verilen tarihte teslim oranı, baskı onayı süresi ve
+  teslime ortanca süre, hedef tarihte kargoya verilme oranı, baskı onayı süresi ve
   revizyon oranı.
 - **Excel'e aktar:** dönemdeki satışlar sipariş başına bir satır (CSV; Türkçe
   Excel'de doğrudan açılır).
@@ -257,6 +258,28 @@ Veritabanı değişikliği yok; mevcut sipariş, teklif ve durum geçmişinden h
   hatırlatma olmadan da dönebilirdi; rakam üst sınırdır. Kayıt bu özellikle
   başlar — öncesi için veri yok.
 - **Ölçülemeyen:** trafik/dönüşüm (Google Analytics'te).
+
+---
+
+### BRIEF cevapları nereye girilir (kod gerekmez)
+
+| Soru | Panelde |
+|---|---|
+| İp genişlikleri, baskı tekniği, aksesuarlar, yaka poşeti | Seçenekler — değeri aç/kapat, adet başına fark ya da sabit ücret |
+| Fiyat açık mı / teklif | Fiyatlar (kademe bazında "teklif"), Ayarlar › Teklif eşiği (bu adedin üstü teklif formuna) |
+| KDV dahil / hariç gösterim | Ayarlar › "Fiyatlar KDV dahil gösterilsin" (fiyat tablosu ve ürün sayfası; sepette KDV ayrı satır) |
+| Üretim süresi | Ayarlar › Standart üretim süresi (5 iş günü girildi). Baskı onayıyla siparişe tahmini kargoya veriliş tarihi yazılır; müşteri ve panel görür; Raporlar "zamanında kargo"yu buna göre ölçer |
+| Ekspres üretim | Seçenekler › Üretim süresi › Ekspres: ücretini girip açın; Ayarlar › Ekspres üretim süresi. Kapalıyken ürün sayfasında görünmez |
+| Onay (proof) zorunlu mu, süresi | Ayarlar › Üretim & onay. Zorunlu değilse ödemesi alınan sipariş doğrudan "Üretimde"ye alınabilir |
+| Tasarım hizmeti, dahil revizyon | Ürünler › Yeni ürün (tür: Hizmet); Ayarlar › Dahil revizyon — tasarım hizmeti içeren siparişte müşteriye "N revizyon dahil, kullanılan" gösterilir |
+| Numune | Ürünler › Yeni ürün (tür: Hizmet, ör. "Numune", minimum adet 1). Siparişte mahsup, teklifi siparişe çevirirken fiyatla yapılır |
+| Kargo ücreti, elden teslim | Ayarlar › Kargo ücretleri (ara toplama ve ile göre); Kargo açıklaması sepet ve ödeme sayfasında görünür |
+| Havale / kart | Ayarlar › Ödeme. Kart: Moka entegrasyonu bitince "Kredi kartı (Moka) açık" işaretlenir |
+| WhatsApp, şirket bilgileri | Ayarlar › Şirket & iletişim |
+
+Sepet hatırlatması açıldı (kurumsal ve bireysel üyeler; her e-postada ret
+bağlantısı). Fuar açılış sayfası: üretim bir hafta (5 iş günü), "etkinlikten
+en az iki hafta önce sipariş verin" önerisi korundu, metin somutlaştırıldı.
 
 ---
 
@@ -278,9 +301,8 @@ AWAITING_PAYMENT → PAYMENT_RECEIVED → PROOF_PENDING → PROOF_SENT
 | Konu | Bekleyen |
 |---|---|
 | Online ödeme (Moka) | Altyapı hazır; `src/lib/payments/moka.ts` Moka dokümanına göre tamamlanacak (aşağıda) |
-| Sepet hatırlatma — bireysel müşteriler | 6563 kapsamında onay gerekip gerekmediği (hukuk) |
-| Fuar açılış sayfası | "Etkinlikten en az iki hafta önce sipariş verin" önerisi gerçek süreyle uyumlu mu? |
-| BRIEF'teki açık sorular | Aksesuar listesi, yaka poşeti ücreti, ekspres üretim, numune vb. — hepsi panelden girilir, kod gerekmez |
+| BRIEF'teki açık sorular | Cevaplar panelden girilir — aşağıdaki "BRIEF cevapları nereye girilir" |
+| 3D yaka ipi (`THREE.Clock` uyarısı) | Kütüphanenin (@react-three/fiber) kendi uyarısı, zararsız; v10 kararlı sürümü çıkınca güncellenecek |
 
 ---
 
@@ -289,18 +311,19 @@ AWAITING_PAYMENT → PAYMENT_RECEIVED → PROOF_PENDING → PROOF_SENT
 - **Doğrulama:** her iş yerel PostgreSQL + sahte SMTP alıcısı + Playwright ile
   uçtan uca denendi; `pnpm build`, `pnpm typecheck` ve `pnpm lint` hatasız.
 - **Otomatik testler:** `pnpm test` (Node'un yerleşik test koşucusu, ek paket
-  yok). 59 test: para/KDV hesabı, fiyat kademeleri ve opsiyon/kurulum
+  yok). 61 test: para/KDV hesabı, fiyat kademeleri ve opsiyon/kurulum
   ücretleri, sipariş durum geçişleri, onay/fatura kuralları, açılış sayfaları,
   bot tuzağı, görsel boyut okuma, rapor hesapları (dönem, Türkiye saati, dağılımlar, teslim/onay süreleri, CSV), sözleşme belgesi ve arşiv anahtarı. `src/lib/rate-limit.db.test.ts` gerçek
   veritabanı ister; `DATABASE_URL` yoksa atlanır.
 - **Uçtan uca testler:** `pnpm test:e2e` (Playwright, `e2e/` klasörü). Ayrı bir
   test veritabanı ister (`E2E_DATABASE_URL`, adında "test" geçmeli; her
-  çalıştırmada sıfırlanır). 21 senaryo: sipariş → havale bildirimi → yönetici
+  çalıştırmada sıfırlanır). 24 senaryo: sipariş → havale bildirimi → yönetici
   onayı → baskı onay görseli → müşteri onayı → kargo → fatura yükleme; teklif → siparişe çevirme →
   davet e-postası → şifre belirleme → fatura bilgisi + sözleşme onayı; kayıt, bot
   tuzağı, verilerimi indir, hesabımı kapat; sepet hatırlatması (görev, dönüş,
   sipariş bağlantısı); yönetim paneli erişimi, raporlar ve CSV; kartla ödeme (red, başarı, tekrar
-  gelen dönüş, sahte dönüş, tutar uyuşmazlığı). E-postalar sahte
+  gelen dönüş, sahte dönüş, tutar uyuşmazlığı); panel ayarları (KDV dahil,
+  teklif eşiği, kargo açıklaması, ekspres, onaysız üretim, kargo tarihi). E-postalar sahte
   SMTP'ye düşer, içerikleri (sözleşme eki dahil) testte kontrol edilir.
   GitHub Actions her push'ta tip kontrolü, lint, birim ve uçtan uca testleri
   çalıştırır (`.github/workflows/testler.yml`). Ayrıntı: README.md

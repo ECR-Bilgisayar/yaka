@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { prisma } from "@/lib/prisma";
 import { formatPrintSize } from "@/lib/measure";
-import { loadSettings, readNumber, taxRate } from "@/lib/settings";
+import { loadSettings, readBoolean, readNumber, taxRate } from "@/lib/settings";
 import { parseBody, parseFaqs } from "@/lib/landing";
 import { SITE_NAME, jsonLd, siteUrl } from "@/lib/site";
 import { PriceTable } from "@/components/price-table";
@@ -28,7 +28,13 @@ export async function LandingView({ page }: { page: LandingPage }) {
         },
       },
     }),
-    loadSettings(["min_order_quantity", "production_days", "tax_rate"]),
+    loadSettings([
+      "min_order_quantity",
+      "production_days",
+      "tax_rate",
+      "prices_include_tax",
+      "quote_threshold_quantity",
+    ]),
     prisma.landingPage.findMany({
       where: { isActive: true, id: { not: page.id } },
       orderBy: { sortOrder: "asc" },
@@ -131,7 +137,12 @@ export async function LandingView({ page }: { page: LandingPage }) {
             <h2 className="text-3xl">Adet kademeli fiyatlar</h2>
             {hasPrices ? (
               <div className="mt-6">
-                <PriceTable products={priceProducts} taxRate={taxRate(settings)} />
+                <PriceTable
+              products={priceProducts}
+              taxRate={taxRate(settings)}
+              pricesIncludeTax={readBoolean(settings, "prices_include_tax", false)}
+              quoteAboveQuantity={readNumber(settings, "quote_threshold_quantity")}
+            />
               </div>
             ) : (
               <div className="panel mt-6 max-w-2xl px-5 py-5">

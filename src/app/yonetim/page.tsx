@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { formatLira } from "@/lib/money";
 import { ORDER_STATUS_META, orderStatusBadgeClass } from "@/lib/order-status";
 import { overdueProofFilter } from "@/lib/order-workflow";
+import { loadSettings, readBoolean } from "@/lib/settings";
 
 export default async function AdminDashboard() {
   const [
@@ -67,11 +68,18 @@ export default async function AdminDashboard() {
     }),
   ]);
 
+  const proofRequired = readBoolean(
+    await loadSettings(["proof_required"]),
+    "proof_required",
+    true,
+  );
+
   /** Siparişte bizden beklenen iş */
   function nextAction(order: (typeof todo)[number]) {
     if (order.transferNote.length > 0) return "Havale bildirimini kontrol et";
     switch (order.status) {
       case "PAYMENT_RECEIVED":
+        return proofRequired ? "Onay görselini hazırla ve gönder" : "Üretime al";
       case "PROOF_PENDING":
         return "Onay görselini hazırla ve gönder";
       case "REVISION_REQUESTED":

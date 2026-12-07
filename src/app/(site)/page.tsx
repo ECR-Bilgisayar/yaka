@@ -3,7 +3,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { formatPrintSize } from "@/lib/measure";
 import { formatLira } from "@/lib/money";
-import { loadSettings, readNumber, taxRate } from "@/lib/settings";
+import { loadSettings, readBoolean, readNumber, taxRate } from "@/lib/settings";
 import { Lanyard3D } from "@/components/lanyard-3d";
 import { jsonLd } from "@/lib/site";
 import { PriceTable } from "@/components/price-table";
@@ -28,7 +28,13 @@ export default async function HomePage() {
       orderBy: { sortOrder: "asc" },
     }),
     prisma.faq.findMany({ where: { isActive: true }, orderBy: { sortOrder: "asc" } }),
-    loadSettings(["min_order_quantity", "production_days", "tax_rate"]),
+    loadSettings([
+      "min_order_quantity",
+      "production_days",
+      "tax_rate",
+      "prices_include_tax",
+      "quote_threshold_quantity",
+    ]),
   ]);
 
   // Fiyat rehberi açılış sayfası yayındaysa fiyat bölümünden bağlantı verilir
@@ -288,7 +294,12 @@ export default async function HomePage() {
             )}
           </div>
           <div className="mt-10">
-            <PriceTable products={priceProducts} taxRate={taxRate(settings)} />
+            <PriceTable
+              products={priceProducts}
+              taxRate={taxRate(settings)}
+              pricesIncludeTax={readBoolean(settings, "prices_include_tax", false)}
+              quoteAboveQuantity={readNumber(settings, "quote_threshold_quantity")}
+            />
           </div>
         </section>
       )}

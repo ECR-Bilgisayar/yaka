@@ -103,6 +103,9 @@ export default async function CheckoutPage() {
                 {cart.shippingCost === 0 ? "Ücretsiz" : formatKurus(cart.shippingCost)}
               </dd>
             </div>
+            {cart.shippingNote && (
+              <p className="text-ink-muted -mt-1 text-xs whitespace-pre-line">{cart.shippingNote}</p>
+            )}
             <div className="flex justify-between">
               <dt className="text-ink-soft">KDV (%{cart.taxRate})</dt>
               <dd className="spec">{formatKurus(cart.taxAmount)}</dd>

@@ -68,6 +68,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="tr"
+      // globals.css'teki yumuşak kaydırma sayfa geçişlerinde Next.js'e bildirilir
+      data-scroll-behavior="smooth"
       className={`${fraunces.variable} ${geist.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">{children}</body>

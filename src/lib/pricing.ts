@@ -37,6 +37,8 @@ export type PriceInput = {
   selectedOptions: SelectedOptionInput[];
   /** Müşteriye özel indirim yüzdesi (cari çalışılan kurumsal hesaplar) */
   discountRate?: number | null;
+  /** Panel: bu adedin üstünde fiyat gösterilmez, teklif formuna yönlendirilir */
+  quoteAboveQuantity?: number | null;
 };
 
 export type PriceBreakdown = {
@@ -111,7 +113,11 @@ export function calculatePrice(input: PriceInput): PriceBreakdown {
     discountAmount: subtotal - lineTotal,
     lineTotal,
     appliedTier: tier,
-    requiresQuote: tier?.requiresQuote ?? false,
+    requiresQuote:
+      (tier?.requiresQuote ?? false) ||
+      (input.quoteAboveQuantity != null &&
+        input.quoteAboveQuantity > 0 &&
+        quantity > input.quoteAboveQuantity),
     belowMinimum,
     missingTiers: tiers.length === 0,
   };

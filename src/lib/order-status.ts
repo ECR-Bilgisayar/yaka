@@ -78,6 +78,21 @@ export const NEXT_STATUSES: Record<OrderStatus, OrderStatus[]> = {
   CANCELLED: [],
 };
 
+/**
+ * Elle seçilebilecek sonraki durumlar. Panelde "Baskı öncesi dijital onay
+ * zorunlu" kapalıysa ödemesi alınan sipariş doğrudan üretime alınabilir.
+ */
+export function nextStatuses(
+  current: OrderStatus,
+  options: { proofRequired: boolean } = { proofRequired: true },
+): OrderStatus[] {
+  const next = NEXT_STATUSES[current];
+  if (!options.proofRequired && current === "PAYMENT_RECEIVED") {
+    return ["IN_PRODUCTION", ...next];
+  }
+  return next;
+}
+
 export const PAYMENT_STATUS_LABEL: Record<PaymentStatus, string> = {
   PENDING: "Bekliyor",
   AUTHORIZED: "Provizyon",

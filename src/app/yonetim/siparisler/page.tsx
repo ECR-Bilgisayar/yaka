@@ -156,6 +156,15 @@ export default async function OrdersPage({
                       <span className={`badge ${orderStatusBadgeClass(order.status)}`}>
                         {ORDER_STATUS_META[order.status].label}
                       </span>
+                      {order.promisedAt &&
+                        ["PROOF_APPROVED", "IN_PRODUCTION"].includes(order.status) && (
+                          <p className="text-ink-muted spec mt-1 text-xs">
+                            kargo hedefi{" "}
+                            {order.promisedAt.toLocaleDateString("tr-TR", {
+                              timeZone: "Europe/Istanbul",
+                            })}
+                          </p>
+                        )}
                     </td>
                     <td className="text-ink-soft px-4 py-3 text-xs">
                       {order.paymentMethod === "MOKA" ? "Kredi kartı" : "Havale/EFT"}

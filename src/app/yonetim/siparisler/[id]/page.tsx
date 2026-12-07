@@ -11,7 +11,7 @@ import {
   orderStatusBadgeClass,
 } from "@/lib/order-status";
 import { PROOF_SENDABLE, SHIPPABLE, isPastDeadline } from "@/lib/order-workflow";
-import { loadSettings, readText } from "@/lib/settings";
+import { loadSettings, readBoolean, readText } from "@/lib/settings";
 import { hasCorporateBilling } from "@/lib/order-requirements";
 import { StatusControl } from "./_components/status-control";
 import { AdminNoteBox } from "./_components/admin-note-box";
@@ -46,7 +46,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
 
   if (!order) notFound();
 
-  const settings = await loadSettings(["shipping_carrier"]);
+  const settings = await loadSettings(["shipping_carrier", "proof_required"]);
   const latestProofId = order.proofs[0]?.id;
   const itemName = new Map(order.items.map((item) => [item.id, item.productName]));
 
@@ -227,7 +227,11 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
         </div>
 
         <aside className="space-y-6">
-          <StatusControl orderId={order.id} currentStatus={order.status} />
+          <StatusControl
+            orderId={order.id}
+            currentStatus={order.status}
+            proofRequired={readBoolean(settings, "proof_required", true)}
+          />
 
           <ShipmentPanel
             orderId={order.id}

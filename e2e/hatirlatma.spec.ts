@@ -18,6 +18,13 @@ test("sepet hatırlatması gider, dönüş ve sipariş kaydedilir", async ({ bro
     [E2E.customer.email],
   );
 
+  // Önceki senaryoların siparişleri "sepetten sonra sipariş verdi" sayılmasın
+  await sql(
+    `UPDATE "Order" SET "createdAt" = NOW() - interval '1 day'
+     WHERE "userId" = (SELECT id FROM "User" WHERE email = $1)`,
+    [E2E.customer.email],
+  );
+
   const unauthorized = await request.get("/api/cron/gunluk");
   expect(unauthorized.status()).toBe(401);
   const run = await request.get("/api/cron/gunluk", {
