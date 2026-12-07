@@ -688,3 +688,37 @@ model SitePage {
   updatedAt DateTime @updatedAt
   createdAt DateTime @default(now())
 }
+
+/// Arama motoru açılış sayfaları ("yaka ipi fiyatları", "fuar yaka ipi"…).
+/// Kök adreste yayınlanır: /<slug>. Fiyat tablosu, ürünler ve seçenekler
+/// canlı veriden gelir; metin panelden düzenlenir.
+model LandingPage {
+  id   String @id @default(cuid())
+  slug String @unique
+
+  /// <title> ve arama sonucundaki başlık
+  title       String
+  /// Sayfadaki H1
+  heading     String
+  /// Arama sonucundaki açıklama (meta description)
+  description String  @db.Text
+  /// Başlık altındaki giriş paragrafı
+  intro       String  @db.Text
+  /// Gövde: boş satır paragraf, "## " ara başlık, "- " madde
+  body        String  @db.Text @default("")
+
+  /// Öne çıkarılacak ürün tipi; boşsa tüm ürünler
+  productKind    ProductKind?
+  /// Canlı adet kademeli fiyat tablosu gösterilsin mi
+  showPriceTable Boolean      @default(true)
+  /// Sayfaya özel sorular: [{ "question": "...", "answer": "..." }]
+  faqs           Json         @default("[]")
+
+  isActive  Boolean @default(false)
+  sortOrder Int     @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([isActive, sortOrder])
+}

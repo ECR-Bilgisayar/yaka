@@ -9,7 +9,7 @@ import { CookieNotice } from "@/components/cookie-notice";
 import { OPERATOR_NAME, SITE_NAME, jsonLd, siteUrl } from "@/lib/site";
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
-  const [user, pages, settings] = await Promise.all([
+  const [user, pages, settings, landings] = await Promise.all([
     getCurrentUser(),
     prisma.sitePage.findMany({
       where: { isActive: true },
@@ -23,6 +23,12 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       "contact_email",
       "contact_phone",
     ]),
+    prisma.landingPage.findMany({
+      where: { isActive: true },
+      orderBy: { sortOrder: "asc" },
+      select: { slug: true, heading: true },
+      take: 8,
+    }),
   ]);
 
   const whatsapp = readText(settings, "whatsapp_number");
@@ -126,6 +132,21 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
               </a>
             )}
           </div>
+
+          {landings.length > 0 && (
+            <nav className="text-sm" aria-label="Yaka ipi rehberi">
+              <p className="text-ink-muted mb-2 text-xs tracking-wide uppercase">Yaka ipi</p>
+              <ul className="space-y-1.5">
+                {landings.map((page) => (
+                  <li key={page.slug}>
+                    <Link href={`/${page.slug}`} className="text-ink-soft hover:underline">
+                      {page.heading}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          )}
 
           {pages.length > 0 && (
             <nav className="text-sm">

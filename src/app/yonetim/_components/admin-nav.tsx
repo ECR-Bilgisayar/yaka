@@ -10,6 +10,7 @@ const LINKS = [
   { href: "/yonetim/urunler", label: "Ürünler" },
   { href: "/yonetim/secenekler", label: "Seçenekler" },
   { href: "/yonetim/icerik", label: "İçerik" },
+  { href: "/yonetim/sayfalar", label: "Açılış Sayfaları" },
   { href: "/yonetim/teklifler", label: "Teklif Talepleri" },
   { href: "/yonetim/musteriler", label: "Müşteriler" },
   { href: "/yonetim/ayarlar", label: "Ayarlar" },

@@ -3,14 +3,41 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 
 import { prisma } from "@/lib/prisma";
+import { SITE_NAME } from "@/lib/site";
+import { LandingView } from "./_components/landing-view";
 
-/** Panelden yönetilen yasal ve bilgilendirme sayfaları */
+/**
+ * Kök adresteki panelden yönetilen sayfalar:
+ *   1. açılış sayfaları (LandingPage) — "yaka-ipi-fiyatlari" gibi
+ *   2. yasal ve bilgilendirme sayfaları (SitePage)
+ */
 export async function generateMetadata({
   params,
 }: {
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
+
+  const landing = await prisma.landingPage.findUnique({
+    where: { slug },
+    select: { title: true, description: true, isActive: true },
+  });
+  if (landing?.isActive) {
+    return {
+      // Başlık kendi başına tam; şablondaki "· Logolu Yaka İpi" eki eklenmesin
+      title: { absolute: landing.title },
+      description: landing.description,
+      alternates: { canonical: `/${slug}` },
+      openGraph: {
+        type: "website",
+        url: `/${slug}`,
+        title: landing.title,
+        description: landing.description,
+        siteName: SITE_NAME,
+      },
+    };
+  }
+
   const page = await prisma.sitePage.findUnique({
     where: { slug },
     select: { title: true, isActive: true },
@@ -20,12 +47,11 @@ export async function generateMetadata({
   return { title: page.title, alternates: { canonical: `/${slug}` } };
 }
 
-export default async function SiteContentPage({
-  params,
-}: {
-  params: Promise<{ slug: string }>;
-}) {
+export default async function SiteContentPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
+
+  const landing = await prisma.landingPage.findUnique({ where: { slug } });
+  if (landing?.isActive) return <LandingView page={landing} />;
 
   const page = await prisma.sitePage.findUnique({ where: { slug } });
   if (!page || !page.isActive || page.content.trim().length === 0) notFound();

@@ -7,7 +7,7 @@ import { siteUrl } from "@/lib/site";
 export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [products, pages] = await Promise.all([
+  const [products, pages, landings] = await Promise.all([
     prisma.product.findMany({
       where: { isActive: true },
       select: { slug: true, updatedAt: true },
@@ -16,6 +16,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     prisma.sitePage.findMany({
       where: { isActive: true },
       select: { slug: true, updatedAt: true },
+    }),
+    prisma.landingPage.findMany({
+      where: { isActive: true },
+      select: { slug: true, updatedAt: true },
+      orderBy: { sortOrder: "asc" },
     }),
   ]);
 
@@ -26,6 +31,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: product.updatedAt,
       changeFrequency: "weekly" as const,
       priority: 0.9,
+    })),
+    ...landings.map((page) => ({
+      url: siteUrl(`/${page.slug}`),
+      lastModified: page.updatedAt,
+      changeFrequency: "weekly" as const,
+      priority: 0.8,
     })),
     { url: siteUrl("/teklif"), changeFrequency: "monthly", priority: 0.6 },
     ...pages.map((page) => ({

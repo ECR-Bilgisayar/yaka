@@ -2,6 +2,8 @@ import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import bcrypt from "bcryptjs";
 import { randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 
 import { PrismaClient } from "../src/generated/prisma/client";
 
@@ -272,6 +274,34 @@ async function seedSitePages() {
   }
 }
 
+/// Açılış sayfaları taslak olarak açılır (prisma/landing-pages.json);
+/// metin okunup panelden yayına alınır. Var olan sayfaya dokunulmaz.
+async function seedLandingPages() {
+  type Seed = {
+    slug: string;
+    sortOrder: number;
+    productKind: "LANYARD" | "CARD" | null;
+    showPriceTable: boolean;
+    title: string;
+    heading: string;
+    description: string;
+    intro: string;
+    body: string;
+    faqs: Array<{ question: string; answer: string }>;
+  };
+  const pages = JSON.parse(
+    readFileSync(path.join(import.meta.dirname, "landing-pages.json"), "utf8"),
+  ) as Seed[];
+
+  for (const page of pages) {
+    await prisma.landingPage.upsert({
+      where: { slug: page.slug },
+      update: {},
+      create: { ...page, isActive: false },
+    });
+  }
+}
+
 async function seedAdmin() {
   const email = (process.env.SEED_ADMIN_EMAIL ?? "admin@yakaipi.local").toLowerCase();
   const existing = await prisma.user.findUnique({ where: { email } });
@@ -369,6 +399,9 @@ async function main() {
 
   await seedSitePages();
   console.log("  yasal sayfa taslakları hazır");
+
+  await seedLandingPages();
+  console.log("  açılış sayfası taslakları hazır");
 
   await seedAdmin();
 }
