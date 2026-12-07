@@ -151,14 +151,21 @@ function RibbonMesh({ width, map }: { width: number; map: THREE.Texture | null }
 function TexturedRibbon({ width, textureUrl }: { width: number; textureUrl: string }) {
   const texture = useLoader(THREE.TextureLoader, textureUrl);
 
+  // useLoader'ın dokusu önbellekte paylaşılır; yerinde değiştirmek aynı
+  // dosyayı kullanan başka sahneleri de etkilerdi. Ayarlar kopyaya uygulanır.
   const map = useMemo(() => {
-    texture.wrapS = THREE.RepeatWrapping;
-    texture.wrapT = THREE.ClampToEdgeWrapping;
-    texture.repeat.set(4, 1);
-    texture.anisotropy = 8;
-    texture.colorSpace = THREE.SRGBColorSpace;
-    return texture;
+    const ribbon = texture.clone();
+    ribbon.wrapS = THREE.RepeatWrapping;
+    ribbon.wrapT = THREE.ClampToEdgeWrapping;
+    ribbon.repeat.set(4, 1);
+    ribbon.anisotropy = 8;
+    ribbon.colorSpace = THREE.SRGBColorSpace;
+    ribbon.needsUpdate = true;
+    return ribbon;
   }, [texture]);
+
+  // Kopya GPU'da ayrı yer tutar; tasarım değişince ya da sahne kapanınca bırak
+  useEffect(() => () => map.dispose(), [map]);
 
   return <RibbonMesh width={width} map={map} />;
 }
