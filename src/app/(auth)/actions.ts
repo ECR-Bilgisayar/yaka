@@ -1,10 +1,19 @@
 "use server";
 
 import { AuthError } from "next-auth";
+import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { z } from "zod";
 
 import { prisma } from "@/lib/prisma";
 import { signIn, hashPassword } from "@/lib/auth";
+import { sendMail } from "@/lib/mail";
+import {
+  PASSWORD_RESET_TTL_MINUTES,
+  checkPasswordResetToken,
+  consumePasswordResetTokens,
+  createPasswordResetToken,
+} from "@/lib/password-reset";
 
 export type FormState = { error?: string; success?: string };
 
@@ -96,7 +105,7 @@ export async function registerAction(_prev: FormState, formData: FormData): Prom
     return { error: "Bu e-posta ile zaten bir hesap var. Giriş yapmayı deneyin." };
   }
 
-  await prisma.user.create({
+  const created = await prisma.user.create({
     data: {
       email,
       name: data.name,
@@ -117,6 +126,20 @@ export async function registerAction(_prev: FormState, formData: FormData): Prom
     },
   });
 
+  // Hoş geldin e-postası yanıt gönderildikten sonra; gönderilemezse kayıt yine tamamlanır
+  after(() =>
+    sendMail({
+      to: created.email,
+      subject: "Hesabınız açıldı",
+      paragraphs: [
+        `Merhaba ${created.name},`,
+        "Hesabınız oluşturuldu. Tasarımınızı yükleyip siparişinizi verebilir, siparişlerinizin durumunu hesabınızdan takip edebilirsiniz.",
+        "Önceki siparişlerinizi tek tıkla tekrarlamak için “Aynı siparişi tekrarla” butonunu kullanabilirsiniz.",
+      ],
+      action: { label: "Hesabıma git", href: "/hesabim" },
+    }),
+  );
+
   try {
     await signIn("credentials", {
       email,
@@ -129,4 +152,88 @@ export async function registerAction(_prev: FormState, formData: FormData): Prom
     // Hesap açıldı ama otomatik giriş olmadıysa kullanıcıyı giriş sayfasına yönlendir
     return { success: "Hesabınız oluşturuldu. Giriş yapabilirsiniz." };
   }
+}
+
+// ------------------------------------------------------------ şifre sıfırlama
+
+const forgotSchema = z.object({ email: z.email("Geçerli bir e-posta girin.") });
+
+/**
+ * Hesap olsun olmasın aynı yanıt döner — formdan hangi adreslerin kayıtlı
+ * olduğu öğrenilemesin.
+ */
+export async function forgotPasswordAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const parsed = forgotSchema.safeParse({ email: formData.get("email") });
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Geçerli bir e-posta girin." };
+  }
+
+  const email = parsed.data.email.toLowerCase();
+  const done: FormState = {
+    success:
+      "Bu adrese kayıtlı bir hesap varsa şifre yenileme bağlantısı gönderdik. Gelen kutunuzu (ve gereksiz klasörünü) kontrol edin.",
+  };
+
+  const user = await prisma.user.findUnique({
+    where: { email },
+    select: { name: true, email: true },
+  });
+  if (!user) return done;
+
+  const token = await createPasswordResetToken(email);
+  if (!token) return done; // az önce gönderildi
+
+  const link = `/sifre-yenile?e=${encodeURIComponent(email)}&t=${encodeURIComponent(token)}`;
+  await sendMail({
+    to: user.email,
+    subject: "Şifre yenileme",
+    paragraphs: [
+      `Merhaba ${user.name},`,
+      "Hesabınız için şifre yenileme talebi aldık. Yeni şifrenizi belirlemek için aşağıdaki butona tıklayın.",
+      `Bağlantı ${PASSWORD_RESET_TTL_MINUTES} dakika geçerlidir ve bir kez kullanılabilir. Bu talebi siz yapmadıysanız bu e-postayı yok sayabilirsiniz; şifreniz değişmez.`,
+    ],
+    action: { label: "Yeni şifre belirle", href: link },
+  });
+
+  return done;
+}
+
+const resetSchema = z
+  .object({
+    email: z.email(),
+    token: z.string().min(10),
+    password: z.string().min(8, "Şifre en az 8 karakter olmalı."),
+    passwordRepeat: z.string(),
+  })
+  .refine((data) => data.password === data.passwordRepeat, {
+    message: "Şifreler eşleşmiyor.",
+    path: ["passwordRepeat"],
+  });
+
+export async function resetPasswordAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const parsed = resetSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Bilgileri kontrol edin." };
+  }
+
+  const email = await checkPasswordResetToken(parsed.data.email, parsed.data.token);
+  if (!email) {
+    return {
+      error: "Bağlantının süresi dolmuş ya da daha önce kullanılmış. Yeni bir bağlantı isteyin.",
+    };
+  }
+
+  await prisma.user.update({
+    where: { email },
+    data: { passwordHash: await hashPassword(parsed.data.password) },
+  });
+  await consumePasswordResetTokens(email);
+
+  redirect("/giris?sifre=yenilendi");
 }

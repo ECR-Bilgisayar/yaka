@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { z } from "zod";
 
 import { prisma } from "@/lib/prisma";
@@ -9,6 +10,7 @@ import { getPricedCart } from "@/lib/cart";
 import { generateOrderNumber } from "@/lib/order-number";
 import { toLira } from "@/lib/money";
 import { loadSettings, readBoolean } from "@/lib/settings";
+import { notifyOrderPlaced } from "@/lib/notifications";
 
 export type CheckoutState = { error?: string; orderNumber?: string };
 
@@ -139,6 +141,9 @@ export async function placeOrder(payload: unknown): Promise<CheckoutState> {
   revalidatePath("/sepet");
   revalidatePath("/hesabim");
   revalidatePath("/yonetim/siparisler");
+
+  // Müşteriye onay, yöneticiye yeni sipariş e-postası — yanıt gittikten sonra
+  after(() => notifyOrderPlaced(order.id));
 
   return { orderNumber: order.orderNumber };
 }

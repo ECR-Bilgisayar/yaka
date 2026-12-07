@@ -4,7 +4,9 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { loadSettings, readText } from "@/lib/settings";
 import { getCartCount } from "@/lib/cart";
-import { Brand, BRAND_NAME } from "@/components/brand";
+import { Brand, BRAND_NAME, OperatorLogo } from "@/components/brand";
+import { CookieNotice } from "@/components/cookie-notice";
+import { OPERATOR_NAME, SITE_NAME, jsonLd, siteUrl } from "@/lib/site";
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
   const [user, pages, settings] = await Promise.all([
@@ -14,15 +16,44 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       orderBy: { title: "asc" },
       select: { slug: true, title: true },
     }),
-    loadSettings(["whatsapp_number", "company_legal_name"]),
+    loadSettings([
+      "whatsapp_number",
+      "company_legal_name",
+      "company_address",
+      "contact_email",
+      "contact_phone",
+    ]),
   ]);
 
   const whatsapp = readText(settings, "whatsapp_number");
   const legalName = readText(settings, "company_legal_name");
+  const address = readText(settings, "company_address");
+  const contactEmail = readText(settings, "contact_email");
+  const contactPhone = readText(settings, "contact_phone");
   const cartCount = user ? await getCartCount(user.id) : 0;
+  const cookiePolicy = pages.find((page) => page.slug === "cerez-politikasi");
+
+  // Arama motorları için kurum bilgisi — yalnızca panelde girilmiş alanlar
+  const organization = {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: SITE_NAME,
+    url: siteUrl("/"),
+    ...(legalName ? { legalName } : {}),
+    ...(contactEmail ? { email: contactEmail } : {}),
+    ...(contactPhone || whatsapp ? { telephone: contactPhone ?? whatsapp } : {}),
+    ...(address
+      ? { address: { "@type": "PostalAddress", streetAddress: address, addressCountry: "TR" } }
+      : {}),
+    parentOrganization: { "@type": "Organization", name: OPERATOR_NAME },
+  };
 
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: jsonLd(organization) }}
+      />
       <header className="border-line bg-paper/90 sticky top-0 z-30 border-b backdrop-blur">
         <div className="shell flex h-20 items-center justify-between gap-4">
           <Brand height={46} priority />
@@ -67,9 +98,23 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
         <div className="shell flex flex-wrap justify-between gap-8">
           <div>
             <Brand href={null} height={52} />
-            <p className="text-ink-muted mt-2 text-sm">
-              {legalName ?? "Kurumsal yaka ipi ve kart baskısı"}
-            </p>
+            <p className="text-ink-muted mt-2 text-sm">Kurumsal logolu yaka ipi ve kart baskısı</p>
+            {contactPhone && (
+              <a
+                href={`tel:${contactPhone.replace(/[^\d+]/g, "")}`}
+                className="text-ink-soft spec mt-2 block text-sm hover:underline"
+              >
+                {contactPhone}
+              </a>
+            )}
+            {contactEmail && (
+              <a
+                href={`mailto:${contactEmail}`}
+                className="text-ink-soft mt-1 block text-sm hover:underline"
+              >
+                {contactEmail}
+              </a>
+            )}
             {whatsapp && (
               <a
                 href={`https://wa.me/${whatsapp.replace(/\D/g, "")}`}
@@ -98,10 +143,24 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
           )}
         </div>
 
-        <div className="shell text-ink-muted mt-8 text-sm">
-          © {new Date().getFullYear()} {legalName ?? BRAND_NAME}
+        <div className="shell mt-8">
+          <div className="border-line text-ink-muted flex flex-wrap items-center justify-between gap-4 border-t pt-6 text-sm">
+            <div>
+              <p>
+                © {new Date().getFullYear()} {BRAND_NAME}
+                {legalName ? ` · ${legalName}` : ""}
+              </p>
+              {address && <p className="mt-1 max-w-xl text-xs">{address}</p>}
+            </div>
+            <div className="flex items-center gap-3 text-xs">
+              <span>bir {OPERATOR_NAME} kuruluşudur</span>
+              <OperatorLogo height={24} />
+            </div>
+          </div>
         </div>
       </footer>
+
+      <CookieNotice policyHref={cookiePolicy ? `/${cookiePolicy.slug}` : null} />
     </>
   );
 }

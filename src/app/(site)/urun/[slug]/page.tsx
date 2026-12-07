@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { loadSettings, taxRate, readNumber } from "@/lib/settings";
 import { formatPrintSize } from "@/lib/measure";
+import { SITE_NAME, jsonLd, siteUrl } from "@/lib/site";
 import { Configurator, type ConfiguratorProduct } from "./_components/configurator";
 
 export async function generateMetadata({
@@ -16,11 +17,22 @@ export async function generateMetadata({
   const { slug } = await params;
   const product = await prisma.product.findUnique({
     where: { slug },
-    select: { name: true, summary: true },
+    select: { name: true, summary: true, isActive: true },
   });
 
-  if (!product) return { title: "Ürün bulunamadı" };
-  return { title: product.name, description: product.summary ?? undefined };
+  if (!product?.isActive) return { title: "Ürün bulunamadı", robots: { index: false } };
+  const path = `/urun/${slug}`;
+  return {
+    title: product.name,
+    description: product.summary ?? undefined,
+    alternates: { canonical: path },
+    openGraph: {
+      type: "website",
+      url: path,
+      title: `${product.name} · ${SITE_NAME}`,
+      description: product.summary ?? undefined,
+    },
+  };
 }
 
 export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -31,6 +43,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       where: { slug },
       include: {
         priceTiers: { orderBy: { minQuantity: "asc" } },
+        images: { orderBy: { sortOrder: "asc" }, select: { url: true } },
         options: {
           orderBy: { sortOrder: "asc" },
           include: {
@@ -97,8 +110,40 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     })),
   };
 
+  // Arama sonuçlarında fiyat aralığı — yalnızca sitede gösterilen fiyatlar
+  const visiblePrices = product.priceTiers
+    .filter((tier) => !tier.requiresQuote && Number(tier.unitPrice) > 0)
+    .map((tier) => Number(tier.unitPrice));
+  const productLd = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: product.name,
+    url: siteUrl(`/urun/${product.slug}`),
+    ...(product.summary || product.description
+      ? { description: product.summary ?? product.description }
+      : {}),
+    ...(product.images.length > 0
+      ? { image: product.images.map((image) => new URL(image.url, siteUrl("/")).toString()) }
+      : {}),
+    brand: { "@type": "Brand", name: SITE_NAME },
+    ...(visiblePrices.length > 0
+      ? {
+          offers: {
+            "@type": "AggregateOffer",
+            priceCurrency: "TRY",
+            lowPrice: Math.min(...visiblePrices).toFixed(2),
+            highPrice: Math.max(...visiblePrices).toFixed(2),
+            offerCount: visiblePrices.length,
+            availability: "https://schema.org/InStock",
+            url: siteUrl(`/urun/${product.slug}`),
+          },
+        }
+      : {}),
+  };
+
   return (
     <div className="shell py-8 lg:py-12">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(productLd) }} />
       <Link href="/" className="text-ink-muted text-sm hover:underline">
         ← Ürünler
       </Link>

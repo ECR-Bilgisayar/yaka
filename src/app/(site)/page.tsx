@@ -5,6 +5,7 @@ import { formatPrintSize } from "@/lib/measure";
 import { formatLira } from "@/lib/money";
 import { loadSettings, readNumber } from "@/lib/settings";
 import { Lanyard3D } from "@/components/lanyard-3d";
+import { jsonLd } from "@/lib/site";
 
 export default async function HomePage() {
   const [products, templates, faqs, settings] = await Promise.all([
@@ -41,13 +42,15 @@ export default async function HomePage() {
       <section className="relative overflow-hidden">
         <div className="shell grid items-center gap-10 py-14 lg:grid-cols-[1.05fr_0.95fr] lg:py-20">
           <div className="rise">
-            <p className="eyebrow">Kurumsal yaka ipi ve kart baskısı</p>
+            {/* Sayfanın başlığı arama motoru için anahtar kelimeyi taşıyor;
+                büyük slogan görsel başlık olarak kalıyor */}
+            <h1 className="eyebrow">Logolu yaka ipi ve kart baskısı</h1>
 
-            <h1 className="display-xl mt-6">
+            <p className="display-xl mt-6">
               Kendi tasarımınız,
               <br />
               <span className="accent-word">kusursuz</span> baskı.
-            </h1>
+            </p>
 
             <p className="lede mt-7 max-w-lg">
               Şablonu indirin, tasarımınızı yükleyin, baskı öncesi onayı verin.{" "}
@@ -292,6 +295,20 @@ export default async function HomePage() {
       {/* -------------------------------------------------------------- sss */}
       {faqs.length > 0 && (
         <section className="shell py-20 lg:py-28">
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{
+              __html: jsonLd({
+                "@context": "https://schema.org",
+                "@type": "FAQPage",
+                mainEntity: faqs.map((faq) => ({
+                  "@type": "Question",
+                  name: faq.question,
+                  acceptedAnswer: { "@type": "Answer", text: faq.answer },
+                })),
+              }),
+            }}
+          />
           <div className="rule">
             <p className="eyebrow">Sık sorulanlar</p>
           </div>

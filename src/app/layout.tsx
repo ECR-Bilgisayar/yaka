@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Fraunces, Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
+import { SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE, siteUrl } from "@/lib/site";
+
 /**
  * Tipografi üçlüsü:
  *   Fraunces   — yüksek kontrastlı değişken serif. Başlıklarda editoryal,
@@ -29,12 +31,37 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl("/")),
+  applicationName: SITE_NAME,
   title: {
-    default: "ECR Etkinlik Bilgisayar — Kurumsal Yaka İpi ve Kart Baskısı",
-    template: "%s · ECR Etkinlik Bilgisayar",
+    default: `${SITE_NAME} — ${SITE_TAGLINE}`,
+    template: `%s · ${SITE_NAME}`,
   },
-  description:
-    "Kendi tasarımınızla 50 adetten başlayan kurumsal yaka ipi, PVC ve ofset kart üretimi. Şablonu indirin, tasarımınızı yükleyin, onaylayın; biz üretip teslim edelim.",
+  description: SITE_DESCRIPTION,
+  keywords: [
+    "logolu yaka ipi",
+    "baskılı yaka ipi",
+    "kurumsal yaka ipi",
+    "yaka ipi baskı",
+    "sublimasyon yaka ipi",
+    "yaka kartı baskı",
+    "PVC kart baskı",
+  ],
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    locale: "tr_TR",
+    siteName: SITE_NAME,
+    url: "/",
+    title: `${SITE_NAME} — ${SITE_TAGLINE}`,
+    description: SITE_DESCRIPTION,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `${SITE_NAME} — ${SITE_TAGLINE}`,
+    description: SITE_DESCRIPTION,
+  },
+  formatDetection: { telephone: false },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

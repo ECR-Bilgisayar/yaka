@@ -38,8 +38,15 @@ const GROUPS: Array<{ title: string; hint?: string; keys: string[] }> = [
       "company_tax_office",
       "company_tax_number",
       "company_address",
+      "contact_email",
+      "contact_phone",
       "whatsapp_number",
     ],
+  },
+  {
+    title: "Bildirimler",
+    hint: "Yeni sipariş ve teklif talepleri bu adrese e-postayla bildirilir. E-posta gönderimi için sunucuda SMTP bilgileri tanımlı olmalı.",
+    keys: ["notification_email"],
   },
 ];
 

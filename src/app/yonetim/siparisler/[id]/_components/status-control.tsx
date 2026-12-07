@@ -93,7 +93,7 @@ export function StatusControl({
             checked={isPublic}
             onChange={(event) => setIsPublic(event.target.checked)}
           />
-          Müşteri bu notu görsün
+          Müşteri görsün ve e-postayla bilgilendirilsin
         </label>
 
         {error && <p className="text-flame-600 text-sm">{error}</p>}

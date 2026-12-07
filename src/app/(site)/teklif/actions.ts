@@ -1,8 +1,10 @@
 "use server";
 
+import { after } from "next/server";
 import { z } from "zod";
 
 import { prisma } from "@/lib/prisma";
+import { notifyQuoteRequested } from "@/lib/notifications";
 
 export type QuoteFormState = { error?: string; success?: string };
 
@@ -41,7 +43,8 @@ export async function submitQuote(
     return { error: parsed.error.issues[0]?.message ?? "Bilgileri kontrol edin." };
   }
 
-  await prisma.quoteRequest.create({ data: parsed.data });
+  const quote = await prisma.quoteRequest.create({ data: parsed.data, select: { id: true } });
+  after(() => notifyQuoteRequested(quote.id));
 
   return {
     success:

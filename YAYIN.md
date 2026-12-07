@@ -80,6 +80,11 @@ yayında şema güncel kalır.
 | `S3_SECRET_ACCESS_KEY` | Supabase S3 secret |
 | `S3_PUBLIC_BASE_URL` | `https://<proje-ref>.supabase.co/storage/v1/object/public/yaka-ipi` |
 | `NEXT_PUBLIC_SITE_URL` | `https://alanadiniz.com` |
+| `SMTP_HOST` | E-posta sunucusu (örn. `smtp.yandex.com.tr`) |
+| `SMTP_PORT` | `587` (STARTTLS) ya da `465` (SSL) |
+| `SMTP_USER` / `SMTP_PASSWORD` | Gönderen posta kutusunun bilgileri |
+| `MAIL_FROM` | `Logolu Yaka İpi <bilgi@logoluyakaipi.com>` |
+| `MAIL_ADMIN_TO` | *(isteğe bağlı)* Panelde bildirim adresi boşsa kullanılır |
 
 5. **Deploy**
 
@@ -142,9 +147,7 @@ Yasal metin girilmeyen sayfa yayınlanmaz.
 |---|---|
 | Online ödeme (Moka) | **Bağlanmadı.** Sipariş "ödeme bekleniyor" olarak açılıyor, havale hesapları gösteriliyor. Onay sonrası bağlanacak. |
 | Baskı öncesi onay (proof) arayüzü | Veri modeli hazır, ekranlar yapılmadı |
-| E-posta bildirimleri | Yok — sipariş bildirimi panelden takip ediliyor |
 | E-fatura entegrasyonu | Yok |
-| Çerez bildirimi | Yok |
 
 ---
 

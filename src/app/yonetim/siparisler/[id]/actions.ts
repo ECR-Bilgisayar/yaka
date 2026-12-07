@@ -1,11 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { z } from "zod";
 
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
 import { NEXT_STATUSES } from "@/lib/order-status";
+import { notifyOrderStatusChanged } from "@/lib/notifications";
 import { OrderStatus } from "@/generated/prisma/enums";
 
 const schema = z.object({
@@ -60,6 +62,11 @@ export async function updateOrderStatus(payload: unknown): Promise<ActionResult>
   revalidatePath(`/yonetim/siparisler/${orderId}`);
   revalidatePath("/yonetim/siparisler");
   revalidatePath("/yonetim");
+
+  // Müşteriye görünür geçişlerde e-posta; iç notlu geçişler sessiz kalır
+  if (isPublic) {
+    after(() => notifyOrderStatusChanged(orderId, status, note || null));
+  }
 
   return { ok: true };
 }

@@ -230,6 +230,13 @@ async function seedSettings() {
     { key: "company_tax_office", value: null, label: "Vergi dairesi" },
     { key: "company_tax_number", value: null, label: "Vergi numarası" },
     { key: "company_address", value: null, label: "Şirket adresi" },
+    { key: "contact_email", value: null, label: "İletişim e-postası (sitede gösterilir)" },
+    { key: "contact_phone", value: null, label: "İletişim telefonu (sitede gösterilir)" },
+    {
+      key: "notification_email",
+      value: null,
+      label: "Yeni sipariş ve teklif bildirimlerinin gideceği e-posta (virgülle birden fazla)",
+    },
   ];
 
   for (const setting of settings) {
@@ -253,6 +260,7 @@ async function seedSitePages() {
     { slug: "kvkk-aydinlatma-metni", title: "KVKK Aydınlatma Metni" },
     { slug: "iade-ve-iptal-kosullari", title: "İade ve İptal Koşulları" },
     { slug: "gizlilik-politikasi", title: "Gizlilik Politikası" },
+    { slug: "cerez-politikasi", title: "Çerez Politikası" },
   ];
 
   for (const page of pages) {

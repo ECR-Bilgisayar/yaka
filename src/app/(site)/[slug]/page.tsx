@@ -16,8 +16,8 @@ export async function generateMetadata({
     select: { title: true, isActive: true },
   });
 
-  if (!page?.isActive) return { title: "Sayfa bulunamadı" };
-  return { title: page.title };
+  if (!page?.isActive) return { title: "Sayfa bulunamadı", robots: { index: false } };
+  return { title: page.title, alternates: { canonical: `/${slug}` } };
 }
 
 export default async function SiteContentPage({
