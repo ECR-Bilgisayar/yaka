@@ -3,9 +3,11 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { formatPrintSize } from "@/lib/measure";
 import { formatLira } from "@/lib/money";
-import { loadSettings, readNumber } from "@/lib/settings";
+import { loadSettings, readNumber, taxRate } from "@/lib/settings";
 import { Lanyard3D } from "@/components/lanyard-3d";
 import { jsonLd } from "@/lib/site";
+import { PriceTable } from "@/components/price-table";
+import { ProductSketch } from "@/components/illustrations";
 
 export default async function HomePage() {
   const [products, templates, faqs, settings] = await Promise.all([
@@ -26,14 +28,51 @@ export default async function HomePage() {
       orderBy: { sortOrder: "asc" },
     }),
     prisma.faq.findMany({ where: { isActive: true }, orderBy: { sortOrder: "asc" } }),
-    loadSettings(["min_order_quantity", "production_days"]),
+    loadSettings(["min_order_quantity", "production_days", "tax_rate"]),
   ]);
+
+  // Fiyat rehberi açılış sayfası yayındaysa fiyat bölümünden bağlantı verilir
+  const priceGuide = await prisma.landingPage.findFirst({
+    where: { slug: "yaka-ipi-fiyatlari", isActive: true },
+    select: { slug: true },
+  });
 
   const minQuantity = readNumber(settings, "min_order_quantity") ?? 50;
   const productionDays = readNumber(settings, "production_days");
 
   const lanyards = products.filter((product) => product.kind === "LANYARD");
   const cards = products.filter((product) => product.kind === "CARD");
+
+  /**
+   * Aynı sıradaki kartlardan birinde fotoğraf varsa, fotoğrafı olmayan karta
+   * teknik çizim konur — kartlar aynı boyda, aynı düzende kalsın. Hiçbirinde
+   * fotoğraf yoksa çizim de yok; kartlar sade ve kısa kalır.
+   */
+  function sketchFor(product: (typeof products)[number], group: typeof products) {
+    if (product.images.length > 0 || !group.some((item) => item.images.length > 0)) return null;
+    return {
+      kind: product.kind,
+      hookType: product.hookType,
+      widthMm: product.printWidthMm === null ? null : Number(product.printWidthMm),
+      heightMm: product.printHeightMm === null ? null : Number(product.printHeightMm),
+      sizeLabel: formatPrintSize(product.kind, product.printWidthMm, product.printHeightMm),
+    };
+  }
+
+  const priceProducts = products.map((product) => ({
+    slug: product.slug,
+    name: product.name,
+    sizeLabel: formatPrintSize(product.kind, product.printWidthMm, product.printHeightMm),
+    tiers: product.priceTiers.map((tier) => ({
+      minQuantity: tier.minQuantity,
+      maxQuantity: tier.maxQuantity,
+      unitPrice: Number(tier.unitPrice),
+      requiresQuote: tier.requiresQuote,
+    })),
+  }));
+  const hasPrices = priceProducts.some((product) =>
+    product.tiers.some((tier) => !tier.requiresQuote && tier.unitPrice > 0),
+  );
 
   /** En düşük yayınlanmış birim fiyat; hiç fiyat girilmemişse null */
   function startingPrice(tiers: Array<{ unitPrice: unknown; requiresQuote: boolean }>) {
@@ -154,6 +193,7 @@ export default async function HomePage() {
               minQuantity={product.minQuantity}
               startingPrice={startingPrice(product.priceTiers)}
               cover={product.images[0] ?? null}
+              sketch={sketchFor(product, lanyards)}
             />
           ))}
         </div>
@@ -178,6 +218,7 @@ export default async function HomePage() {
                   minQuantity={product.minQuantity}
                   startingPrice={startingPrice(product.priceTiers)}
                   cover={product.images[0] ?? null}
+                  sketch={sketchFor(product, cards)}
                 />
               ))}
             </div>
@@ -226,6 +267,31 @@ export default async function HomePage() {
           </ol>
         </div>
       </section>
+
+      {/* --------------------------------------------------------- fiyatlar */}
+      {hasPrices && (
+        <section id="fiyatlar" className="shell py-20 lg:py-28">
+          <div className="rule">
+            <p className="eyebrow">Fiyatlar</p>
+          </div>
+          <div className="mt-6 flex flex-wrap items-end justify-between gap-4">
+            <h2 className="display-lg max-w-2xl">
+              Adet arttıkça <span className="accent-word">birim fiyat</span> düşer.
+            </h2>
+            {priceGuide && (
+              <Link
+                href={`/${priceGuide.slug}`}
+                className="text-flame-600 text-sm font-medium hover:underline"
+              >
+                Fiyatı neler etkiler? →
+              </Link>
+            )}
+          </div>
+          <div className="mt-10">
+            <PriceTable products={priceProducts} taxRate={taxRate(settings)} />
+          </div>
+        </section>
+      )}
 
       {/* -------------------------------------------------------- şablonlar */}
       {templates.length > 0 && (
@@ -353,8 +419,10 @@ function ProductCard({
   minQuantity,
   startingPrice,
   cover,
+  sketch,
 }: {
   cover?: { url: string; alt: string | null } | null;
+  sketch?: React.ComponentProps<typeof ProductSketch> | null;
   index: number;
   slug: string;
   name: string;
@@ -364,7 +432,8 @@ function ProductCard({
   startingPrice: number | null;
 }) {
   return (
-    <Link href={`/urun/${slug}`} className="panel lift group block overflow-hidden">
+    // Kart ızgara satırının boyuna uzar; alt satır (adet / fiyat) hep en altta
+    <Link href={`/urun/${slug}`} className="panel lift group flex h-full flex-col overflow-hidden">
       {cover && (
         <div className="border-line bg-paper-sunken border-b">
           {/* eslint-disable-next-line @next/next/no-img-element -- depolama adresi */}
@@ -376,7 +445,10 @@ function ProductCard({
           />
         </div>
       )}
-      <div className="px-6 py-6">
+      {!cover && sketch && (
+        <ProductSketch {...sketch} className="border-line aspect-[16/9] border-b" />
+      )}
+      <div className="flex flex-1 flex-col px-6 py-6">
         <div className="flex items-start justify-between gap-4">
           <span className="spec text-ink-muted text-xs">{String(index).padStart(2, "0")}</span>
           {size && <span className="badge">{size}</span>}
@@ -387,7 +459,9 @@ function ProductCard({
           <p className="text-ink-soft mt-3 max-w-sm text-sm leading-relaxed">{summary}</p>
         )}
 
-        <div className="border-line-soft mt-8 flex items-end justify-between border-t pt-4">
+        {/* Boşluk esner: alt satır kart ne kadar uzarsa uzasın en altta */}
+        <div className="min-h-8 flex-1" />
+        <div className="border-line-soft flex items-end justify-between border-t pt-4">
           <span className="spec text-ink-muted text-xs">min {minQuantity} adet</span>
           {startingPrice !== null ? (
             <span className="text-right">
