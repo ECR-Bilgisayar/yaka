@@ -184,14 +184,19 @@ Yasal metin girilmeyen sayfa yayınlanmaz.
 
 | Konu | Durum |
 |---|---|
-| Online ödeme (Moka) | **Bağlanmadı.** Sipariş "ödeme bekleniyor" olarak açılıyor; müşteri havaleyi sipariş sayfasından bildiriyor, panelden onaylanıyor. Moka hesap bilgileri gelince bağlanacak. |
+| Online ödeme (Moka) | **Altyapı hazır, Moka'ya özel kısım bekliyor.** Kartla ödeme akışı (başlatma, dönüş, sipariş "ödeme alındı", e-postalar, kayıtlar) test sağlayıcısıyla çalışıyor. `src/lib/payments/moka.ts` içindeki iki fonksiyon Moka dokümanına göre tamamlanınca açılır. O zamana kadar müşteri havaleyle öder. |
 | E-fatura entegrasyonu | Yok — sağlayıcı seçilince |
 
 ---
 
 ## Sonradan Moka bağlanırken
 
-`.env`'e `MOKA_*` değerleri girilecek ve ödeme adımı sipariş oluşturma akışına
-eklenecek. Veri modeli hazır: `Payment` tablosunda sağlayıcı referansları ve
-ham yanıtları tutacak alanlar duruyor, sipariş durumu `AWAITING_PAYMENT`'tan
-`PAYMENT_RECEIVED`'a geçiyor. Mevcut havale akışı bozulmadan yanına eklenir.
+Ayrıntı DURUM.md › "Kartla ödeme (Moka)". Kısaca:
+
+1. Moka'dan hangi ürünün açık olduğunu öğrenin: **Ortak Ödeme Sayfası** (kart
+   Moka'nın sayfasında girilir — önerilen) ya da 3D doğrudan ödeme.
+2. `src/lib/payments/moka.ts` içinde `start` ve `verifyCallback`'i Moka
+   dokümanına göre doldurun, `IMPLEMENTED = true` yapın.
+3. `.env`: `PAYMENT_PROVIDER="moka"`, `MOKA_DEALER_CODE`, `MOKA_USERNAME`,
+   `MOKA_PASSWORD`, önce `MOKA_TEST_MODE="true"` ile Moka test kartlarıyla deneyin.
+4. Moka panelinde dönüş adresi: `https://logoluyakaipi.com/api/odeme/moka`.

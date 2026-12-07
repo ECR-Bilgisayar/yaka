@@ -39,6 +39,8 @@ export function serverEnv(): Record<string, string> {
     MAIL_FROM: "Logolu Yaka İpi <bilgi@e2e.test>",
     MAIL_ADMIN_TO: E2E.adminNotify,
     CRON_SECRET: E2E.cronSecret,
+    // Kartla ödeme test sağlayıcısıyla (gerçek para çekilmez)
+    PAYMENT_PROVIDER: "test",
     // Testler yerel dosya deposunu kullanır (S3'e gitmez)
     S3_BUCKET: "",
     S3_ACCESS_KEY_ID: "",

@@ -13,6 +13,8 @@ import {
   notifyTransferDeclared,
 } from "@/lib/notifications";
 import { acceptTerms } from "@/lib/terms";
+import { clientIp, hit, tooManyMessage } from "@/lib/rate-limit";
+import { startCardPayment } from "@/lib/payments/service";
 import {
   awaitsCustomerConfirmation,
   isValidTaxNumber,
@@ -314,4 +316,26 @@ export async function confirmOrder(payload: unknown): Promise<ActionResult> {
   // Onaylanan sözleşme müşteriye e-postayla gönderilir
   if (needsTerms) after(() => notifyTermsAccepted(order.id));
   return { ok: true };
+}
+
+// ------------------------------------------------------------ kartla ödeme
+
+export type CardPaymentStart =
+  | {
+      ok: true;
+      redirect:
+        | { kind: "redirect"; url: string }
+        | { kind: "form"; url: string; fields: Record<string, string> };
+    }
+  | { ok: false; error: string };
+
+/** Kartla ödemeyi başlatır; müşteri dönen adrese (bankanın / Moka'nın sayfası) gider */
+export async function startCardPaymentAction(orderNumber: string): Promise<CardPaymentStart> {
+  const user = await getCurrentUser();
+  if (!user) return { ok: false, error: "Oturumunuz kapanmış, yeniden giriş yapın." };
+
+  const limited = await hit("cardPayment", user.id);
+  if (!limited.ok) return { ok: false, error: tooManyMessage(limited.retryAfterSeconds) };
+
+  return startCardPayment({ orderNumber, userId: user.id, clientIp: await clientIp() });
 }

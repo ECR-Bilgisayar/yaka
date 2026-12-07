@@ -243,6 +243,34 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
             }))}
           />
 
+          {order.payments.length > 0 && (
+            <section className="panel px-4 py-4">
+              <h2 className="mb-3 text-base font-semibold">Ödeme kayıtları</h2>
+              <ul className="space-y-2 text-sm">
+                {order.payments.map((payment) => (
+                  <li key={payment.id} className="border-line-soft rounded-[6px] border px-3 py-2">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <span className="font-medium">
+                        {payment.method === "MOKA" ? "Kart" : "Havale/EFT"} ·{" "}
+                        {PAYMENT_STATUS_LABEL[payment.status]}
+                      </span>
+                      <span className="spec">{formatLira(payment.amount)}</span>
+                    </div>
+                    <p className="text-ink-muted spec text-xs">
+                      {(payment.paidAt ?? payment.createdAt).toLocaleString("tr-TR", {
+                        timeZone: "Europe/Istanbul",
+                      })}
+                      {payment.providerTxnId && ` · ${payment.providerTxnId}`}
+                    </p>
+                    {payment.failureReason && (
+                      <p className="text-flame-700 mt-1 text-xs">{payment.failureReason}</p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
           {order.status !== "DRAFT" && (
             <InvoicePanel
               orderId={order.id}

@@ -179,7 +179,7 @@ export async function decideTransfer(payload: unknown): Promise<ActionResult> {
           status: "PAYMENT_RECEIVED",
           note: "Havale/EFT ödemeniz hesabımıza geçti.",
           actorId: admin.id,
-          data: { paymentStatus: "PAID", paidAt: new Date() },
+          data: { paymentStatus: "PAID", paymentMethod: "BANK_TRANSFER", paidAt: new Date() },
         });
       }
     });

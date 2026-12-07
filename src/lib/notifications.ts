@@ -5,6 +5,7 @@ import { sendAdminMail, sendMail } from "@/lib/mail";
 import type { OrderStatus } from "@/generated/prisma/enums";
 import { contractFileName, loadContract, renderContractHtml } from "@/lib/contract";
 import { getObject } from "@/lib/storage";
+import { cardProvider } from "@/lib/payments/service";
 
 /** Onaylanmış sözleşme varsa e-posta eki olarak */
 async function contractAttachment(orderId: string) {
@@ -104,7 +105,14 @@ export async function notifyOrderPlaced(
             .map((account) => `${account.bankName} — ${account.accountHolder}\n${account.iban}`)
             .join("\n\n"),
         );
+        if (cardProvider()) {
+          paragraphs.push("Dilerseniz sipariş sayfanızdan kartla (3D Secure) da ödeyebilirsiniz.");
+        }
       }
+    } else if (cardProvider()) {
+      paragraphs.push(
+        `${options.fromQuote ? "Onayınızdan sonra ödemeyi" : "Ödemeyi"} sipariş sayfanızdan kartla (3D Secure) yapabilirsiniz.`,
+      );
     } else {
       paragraphs.push("Ödeme için kısa süre içinde sizinle iletişime geçeceğiz.");
     }

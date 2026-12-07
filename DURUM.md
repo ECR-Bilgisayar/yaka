@@ -24,7 +24,7 @@ claude/faz1-marka-seo-eposta → claude/faz2-siparis-akisi → claude/faz2b-tekl
 → claude/kurumsal-fatura → claude/istek-siniri → claude/hesap-bilgileri
 → claude/testler → claude/raporlar → claude/sepet-hatirlatma-kaydi
 → claude/sozlesme-arsivi → claude/kvkk-hesap → claude/e2e-testler
-→ claude/fatura-yukleme   (en güncel)
+→ claude/fatura-yukleme → claude/moka-altyapi   (en güncel)
 ```
 
 Yeni paket eklendi (`nodemailer`): yayın ortamında `pnpm install`.
@@ -64,6 +64,8 @@ Yeni paket eklendi (`nodemailer`): yayın ortamında `pnpm install`.
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` | Boşsa e-posta gitmez, sadece loglanır |
 | `MAIL_FROM` | Alan adında SPF/DKIM kaydı olan adres |
 | `MAIL_ADMIN_TO` | İsteğe bağlı; panelde bildirim adresi boşsa |
+| `PAYMENT_PROVIDER` | Boş bırakın (kartla ödeme kapalı). Moka tamamlanınca `moka`; aşağıya bakın |
+| `MOKA_DEALER_CODE`, `MOKA_USERNAME`, `MOKA_PASSWORD`, `MOKA_TEST_MODE` | Moka bilgileri — entegrasyon tamamlanınca |
 | `CRON_SECRET` | Günlük görev (`/api/cron/gunluk`) için; boşsa görev çalışmaz |
 | `S3_PUBLIC_BASE_URL` | **Boş bırakın** (bucket private; doluysa ürün görselleri açılmaz) |
 
@@ -136,6 +138,23 @@ Sepet → Sipariş (havale) → Havale bildirimi (+dekont) → Yönetici onayı
   bölümünden indirir; dosyayı yalnızca siparişin sahibi ve yönetici açabilir.
   Genel bakışta "ödemesi alınan N siparişin faturası yüklenmedi" uyarısı,
   sipariş listesinde "Faturası yüklenmemiş" filtresi var
+- **Kartla ödeme (altyapı):** müşteri sipariş sayfasında "Kartla öde"ye basar,
+  ödeme sağlayıcısının 3D sayfasına gider (kart bilgisi sitede girilmez),
+  dönüşte sipariş "ödeme alındı"ya geçer, müşteriye ve yöneticiye e-posta gider.
+  Havale seçeneği yanında durur; hangi yolla ödendiyse siparişe o yazılır.
+  Güvenlik: dönüş sağlayıcıda doğrulanmadan sipariş ödenmiş sayılmaz; aynı dönüş
+  iki kez gelse de sipariş bir kez geçer; tahsil edilen tutar sipariş tutarından
+  farklıysa sipariş geçmez, yöneticiye "kontrol gerektiriyor" e-postası gider ve
+  müşteriye ikinci ödeme yolu kapanır; havale bildirimi incelenirken kartla
+  ödeme açılmaz. Her deneme sipariş detayında "Ödeme kayıtları"nda görünür.
+  Test sağlayıcısıyla (`PAYMENT_PROVIDER=test`, yalnızca geliştirmede) uçtan uca
+  test ediliyor.
+  **Moka için kalan:** `src/lib/payments/moka.ts` — `start` ve `verifyCallback`
+  Moka'nın resmi dokümanına göre doldurulup `IMPLEMENTED = true` yapılacak
+  (kimlik doğrulama/CheckKey, adresler ve istek yardımcısı hazır). Önce Moka'ya
+  hesapta **Ortak Ödeme Sayfası** olup olmadığı sorulmalı: varsa kart bilgisi
+  hiç sitemize gelmez; yoksa 3D doğrudan ödeme için sitede kart formu gerekir.
+  Dokümandan teyit edilecekler dosyanın başında listeli
 - **KVKK — Hesap bilgileri › Verileriniz:** "Verilerimi indir" hesap, firma,
   adres, sepet, sipariş (müşteriye görünen geçmişiyle), teklif talebi ve yüklenen
   dosya listesini JSON olarak verir. "Hesabımı kapat" şifre + onayla: ad,
@@ -258,7 +277,7 @@ AWAITING_PAYMENT → PAYMENT_RECEIVED → PROOF_PENDING → PROOF_SENT
 
 | Konu | Bekleyen |
 |---|---|
-| Online ödeme (Moka) | Hesap bilgileri. Veri modeli hazır (`Payment`); havale akışı bozulmadan eklenecek |
+| Online ödeme (Moka) | Altyapı hazır; `src/lib/payments/moka.ts` Moka dokümanına göre tamamlanacak (aşağıda) |
 | Sepet hatırlatma — bireysel müşteriler | 6563 kapsamında onay gerekip gerekmediği (hukuk) |
 | Fuar açılış sayfası | "Etkinlikten en az iki hafta önce sipariş verin" önerisi gerçek süreyle uyumlu mu? |
 | BRIEF'teki açık sorular | Aksesuar listesi, yaka poşeti ücreti, ekspres üretim, numune vb. — hepsi panelden girilir, kod gerekmez |
@@ -270,17 +289,18 @@ AWAITING_PAYMENT → PAYMENT_RECEIVED → PROOF_PENDING → PROOF_SENT
 - **Doğrulama:** her iş yerel PostgreSQL + sahte SMTP alıcısı + Playwright ile
   uçtan uca denendi; `pnpm build`, `pnpm typecheck` ve `pnpm lint` hatasız.
 - **Otomatik testler:** `pnpm test` (Node'un yerleşik test koşucusu, ek paket
-  yok). 55 test: para/KDV hesabı, fiyat kademeleri ve opsiyon/kurulum
+  yok). 59 test: para/KDV hesabı, fiyat kademeleri ve opsiyon/kurulum
   ücretleri, sipariş durum geçişleri, onay/fatura kuralları, açılış sayfaları,
   bot tuzağı, görsel boyut okuma, rapor hesapları (dönem, Türkiye saati, dağılımlar, teslim/onay süreleri, CSV), sözleşme belgesi ve arşiv anahtarı. `src/lib/rate-limit.db.test.ts` gerçek
   veritabanı ister; `DATABASE_URL` yoksa atlanır.
 - **Uçtan uca testler:** `pnpm test:e2e` (Playwright, `e2e/` klasörü). Ayrı bir
   test veritabanı ister (`E2E_DATABASE_URL`, adında "test" geçmeli; her
-  çalıştırmada sıfırlanır). 17 senaryo: sipariş → havale bildirimi → yönetici
+  çalıştırmada sıfırlanır). 21 senaryo: sipariş → havale bildirimi → yönetici
   onayı → baskı onay görseli → müşteri onayı → kargo → fatura yükleme; teklif → siparişe çevirme →
   davet e-postası → şifre belirleme → fatura bilgisi + sözleşme onayı; kayıt, bot
   tuzağı, verilerimi indir, hesabımı kapat; sepet hatırlatması (görev, dönüş,
-  sipariş bağlantısı); yönetim paneli erişimi, raporlar ve CSV. E-postalar sahte
+  sipariş bağlantısı); yönetim paneli erişimi, raporlar ve CSV; kartla ödeme (red, başarı, tekrar
+  gelen dönüş, sahte dönüş, tutar uyuşmazlığı). E-postalar sahte
   SMTP'ye düşer, içerikleri (sözleşme eki dahil) testte kontrol edilir.
   GitHub Actions her push'ta tip kontrolü, lint, birim ve uçtan uca testleri
   çalıştırır (`.github/workflows/testler.yml`). Ayrıntı: README.md

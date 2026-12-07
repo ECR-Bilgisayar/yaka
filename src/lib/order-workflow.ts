@@ -58,8 +58,10 @@ export const SHIPPABLE: OrderStatus[] = ["PROOF_APPROVED", "IN_PRODUCTION", "SHI
 export const DEDICATED_TARGETS: OrderStatus[] = ["PROOF_SENT", "SHIPPED"];
 
 /** Müşterinin havale bildirebileceği durum */
-export function canDeclareTransfer(order: { status: OrderStatus; paymentMethod: string }) {
-  return order.status === "AWAITING_PAYMENT" && order.paymentMethod === "BANK_TRANSFER";
+export function canDeclareTransfer(order: { status: OrderStatus }) {
+  // Kartla ödeme açıkken de müşteri havaleyi seçebilir; hangi yolla
+  // ödendiği ödeme alınınca siparişe yazılır
+  return order.status === "AWAITING_PAYMENT";
 }
 
 /** Son günü geçmiş, yanıt bekleyen onay görseli olan siparişler (Prisma filtresi) */

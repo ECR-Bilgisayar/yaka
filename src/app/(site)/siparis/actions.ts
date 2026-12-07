@@ -75,7 +75,9 @@ export async function placeOrder(payload: unknown): Promise<CheckoutState> {
         orderNumber,
         userId: user.id,
         status: "AWAITING_PAYMENT",
-        // Moka henüz bağlı değil; havale hesabı tanımlıysa o yolla ilerliyoruz
+        // Başlangıç tercihi: havale hesabı varsa havale. Kartla ödeme açıksa
+        // müşteri sipariş sayfasında kartı da seçebilir; ödeme hangi yolla
+        // alınırsa siparişe o yazılır (bkz. lib/payments)
         paymentMethod: bankAccounts > 0 ? "BANK_TRANSFER" : "MOKA",
         paymentStatus: "PENDING",
         subtotal: toLira(cart.subtotal),

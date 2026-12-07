@@ -31,6 +31,8 @@ export const RATE_RULES = {
   changePassword: { limit: 10, windowSeconds: 15 * 60 },
   /** Verilerimi indir / hesabımı kapat — kullanıcı başına */
   accountData: { limit: 10, windowSeconds: 60 * 60 },
+  /** Kartla ödeme başlatma — kullanıcı başına */
+  cardPayment: { limit: 10, windowSeconds: 15 * 60 },
   /** Dosya yükleme — kullanıcı başına */
   upload: { limit: 60, windowSeconds: 60 * 60 },
 } satisfies Record<string, RateRule>;

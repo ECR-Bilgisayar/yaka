@@ -13,6 +13,8 @@ import {
 } from "@/lib/order-status";
 import { formatIban, TRANSFER_STATUS_META } from "@/lib/bank";
 import { canDeclareTransfer, isPastDeadline } from "@/lib/order-workflow";
+import { cardProvider } from "@/lib/payments/service";
+import { CardPayment } from "./_components/card-payment";
 import { isPreviewableType } from "@/lib/storage-constants";
 import { ReorderButton } from "../_components/reorder-button";
 import { TransferForm } from "./_components/transfer-form";
@@ -30,12 +32,31 @@ type AddressSnapshot = {
   line?: string;
 };
 
+const PAYMENT_RESULT = {
+  basarili: {
+    tone: "ok",
+    text: "Ödemeniz alındı, teşekkür ederiz. Onay görselinizi hazırlıyoruz.",
+  },
+  basarisiz: {
+    tone: "error",
+    text: "Ödeme tamamlanamadı; kartınızdan çekim yapılmadı. Tekrar deneyebilir ya da havale ile ödeyebilirsiniz.",
+  },
+  inceleme: {
+    tone: "warn",
+    text: "Ödemeniz alındı; siparişinizi kontrol edip kısa süre içinde onaylayacağız.",
+  },
+} as const;
+
 export default async function CustomerOrderPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ orderNumber: string }>;
+  searchParams: Promise<{ odeme?: string }>;
 }) {
   const { orderNumber } = await params;
+  const paymentResult =
+    PAYMENT_RESULT[(await searchParams).odeme as keyof typeof PAYMENT_RESULT] ?? null;
 
   const user = await getCurrentUser();
   if (!user) redirect(`/giris?devam=/hesabim/${orderNumber}`);
@@ -72,6 +93,7 @@ export default async function CustomerOrderPage({
         },
       },
       quote: { select: { id: true } },
+      payments: { where: { status: "PAID" }, select: { id: true } },
     },
   });
 
@@ -93,7 +115,12 @@ export default async function CustomerOrderPage({
   const needsBilling = requiresBillingInfo(order);
   const needsConfirmation = needsTerms || needsBilling;
   const terms = needsTerms ? await currentTerms() : null;
-  const showPayment = canDeclareTransfer(order) && !needsConfirmation;
+  // Alınmış ama henüz siparişe işlenmemiş ödeme varsa (yönetici kontrolü)
+  // ikinci ödeme yolu açılmaz
+  const paymentUnderReview = order.status === "AWAITING_PAYMENT" && order.payments.length > 0;
+  const canPay = canDeclareTransfer(order) && !needsConfirmation && !paymentUnderReview;
+  // Kartla ödeme yalnızca sağlayıcı hazırsa (PAYMENT_PROVIDER, bkz. lib/payments)
+  const card = canPay ? cardProvider() : null;
 
   // Fatura formu, bilinenlerle dolu gelir: firma profili + siparişteki adres
   const knownAddress = (order.billingSnapshot ?? order.shippingSnapshot) as Record<
@@ -117,12 +144,15 @@ export default async function CustomerOrderPage({
     postCode: knownAddress?.postCode ?? "",
   };
   const pendingNotice = order.transferNote.find((notice) => notice.status === "DECLARED");
-  const accounts = showPayment
+  const accounts = canPay
     ? await prisma.bankAccount.findMany({
         where: { isActive: true },
         orderBy: { sortOrder: "asc" },
       })
     : [];
+  // Havale: hesap tanımlıysa ya da sipariş havaleyle açıldıysa
+  const showTransfer = canPay && (accounts.length > 0 || order.paymentMethod === "BANK_TRANSFER");
+  const showPayment = canPay && (Boolean(card) || showTransfer);
 
   return (
     <div className="space-y-4">
@@ -152,6 +182,27 @@ export default async function CustomerOrderPage({
 
       {ORDER_STATUS_META[order.status].hint && (
         <p className="text-ink-soft">{ORDER_STATUS_META[order.status].hint}</p>
+      )}
+
+      {paymentResult && (
+        <p
+          role="status"
+          className={`rounded-[6px] border px-4 py-3 text-sm ${
+            paymentResult.tone === "ok"
+              ? "border-sage-500/30 bg-sage-50 text-ink"
+              : paymentResult.tone === "error"
+                ? "border-flame-100 bg-flame-50 text-flame-700"
+                : "border-amber-line/30 text-ink-soft bg-[#fbf3e3]"
+          }`}
+        >
+          {paymentResult.text}
+        </p>
+      )}
+
+      {paymentUnderReview && !paymentResult && (
+        <p className="border-amber-line/30 text-ink-soft rounded-[6px] border bg-[#fbf3e3] px-4 py-3 text-sm">
+          {PAYMENT_RESULT.inceleme.text}
+        </p>
       )}
 
       {needsConfirmation && (
@@ -253,7 +304,19 @@ export default async function CustomerOrderPage({
       {showPayment && (
         <section className="panel scroll-mt-24 px-5 py-5" id="odeme">
           <h3 className="text-lg">Ödeme</h3>
-          {accounts.length > 0 && (
+          {card && !pendingNotice && (
+            <div className="mt-3">
+              <CardPayment
+                orderNumber={order.orderNumber}
+                amountLabel={formatLira(order.grandTotal)}
+                providerLabel={card.label}
+              />
+              {showTransfer && (
+                <p className="text-ink-muted mt-4 text-sm">ya da havale / EFT ile ödeyin:</p>
+              )}
+            </div>
+          )}
+          {showTransfer && accounts.length > 0 && (
             <>
               <p className="text-ink-soft mt-1 text-sm">
                 Aşağıdaki hesaplardan birine{" "}
@@ -273,7 +336,7 @@ export default async function CustomerOrderPage({
             </>
           )}
 
-          {pendingNotice ? (
+          {!showTransfer ? null : pendingNotice ? (
             <p className="border-amber-line/30 text-ink-soft mt-4 rounded-[6px] border bg-[#fbf3e3] px-3 py-2.5 text-sm">
               {pendingNotice.transferDate.toLocaleDateString("tr-TR")} tarihli{" "}
               <span className="spec">{formatLira(pendingNotice.amount)}</span> havale bildiriminizi
