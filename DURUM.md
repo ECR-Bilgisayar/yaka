@@ -23,7 +23,7 @@ claude/faz1-marka-seo-eposta → claude/faz2-siparis-akisi → claude/faz2b-tekl
 → claude/mesafeli-satis-onayi → claude/mesafeli-satis-bireysel (geri alındı)
 → claude/kurumsal-fatura → claude/istek-siniri → claude/hesap-bilgileri
 → claude/testler → claude/raporlar → claude/sepet-hatirlatma-kaydi
-→ claude/sozlesme-arsivi → claude/kvkk-hesap   (en güncel)
+→ claude/sozlesme-arsivi → claude/kvkk-hesap → claude/e2e-testler   (en güncel)
 ```
 
 Yeni paket eklendi (`nodemailer`): yayın ortamında `pnpm install`.
@@ -265,6 +265,16 @@ AWAITING_PAYMENT → PAYMENT_RECEIVED → PROOF_PENDING → PROOF_SENT
   ücretleri, sipariş durum geçişleri, onay/fatura kuralları, açılış sayfaları,
   bot tuzağı, görsel boyut okuma, rapor hesapları (dönem, Türkiye saati, dağılımlar, teslim/onay süreleri, CSV), sözleşme belgesi ve arşiv anahtarı. `src/lib/rate-limit.db.test.ts` gerçek
   veritabanı ister; `DATABASE_URL` yoksa atlanır.
+- **Uçtan uca testler:** `pnpm test:e2e` (Playwright, `e2e/` klasörü). Ayrı bir
+  test veritabanı ister (`E2E_DATABASE_URL`, adında "test" geçmeli; her
+  çalıştırmada sıfırlanır). 16 senaryo: sipariş → havale bildirimi → yönetici
+  onayı → baskı onay görseli → müşteri onayı → kargo; teklif → siparişe çevirme →
+  davet e-postası → şifre belirleme → fatura bilgisi + sözleşme onayı; kayıt, bot
+  tuzağı, verilerimi indir, hesabımı kapat; sepet hatırlatması (görev, dönüş,
+  sipariş bağlantısı); yönetim paneli erişimi, raporlar ve CSV. E-postalar sahte
+  SMTP'ye düşer, içerikleri (sözleşme eki dahil) testte kontrol edilir.
+  GitHub Actions her push'ta tip kontrolü, lint, birim ve uçtan uca testleri
+  çalıştırır (`.github/workflows/testler.yml`). Ayrıntı: README.md
 - **Testlerin bulduğu hata (düzeltildi):** panelden ara bir fiyat kademesi
   silinirse ya da adet ilk kademenin altında kalırsa `resolveTier` üst sınırı
   olmayan (en ucuz) kademeye düşüyordu — o adetler en ucuz fiyattan sipariş

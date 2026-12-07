@@ -47,3 +47,9 @@ next-env.d.ts
 
 # yerel dosya deposu (S3 bilgileri girilene kadar)
 /.data
+
+# uçtan uca test çıktıları
+/e2e/.mail
+/e2e/.auth
+/test-results
+/playwright-report
