@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 /**
  * 3B sahne yalnızca istemcide yükleniyor: three.js sunucuda çalışmaz ve ilk
@@ -25,15 +25,26 @@ function SceneSkeleton() {
   );
 }
 
-/** WebGL yoksa 3B sahne hiç kurulmamalı; eski makinelerde boş kutu kalmasın. */
+/**
+ * WebGL yoksa 3B sahne hiç kurulmamalı; eski makinelerde boş kutu kalmasın.
+ * Sonuç bir kez hesaplanıp saklanır — render sırasında okunduğu için her
+ * seferinde yeni bir tuval açılmasın.
+ */
+let webglSupport: boolean | null = null;
 function hasWebGL() {
-  try {
-    const probe = document.createElement("canvas");
-    return Boolean(probe.getContext("webgl2") ?? probe.getContext("webgl"));
-  } catch {
-    return false;
+  if (webglSupport === null) {
+    try {
+      const probe = document.createElement("canvas");
+      webglSupport = Boolean(probe.getContext("webgl2") ?? probe.getContext("webgl"));
+    } catch {
+      webglSupport = false;
+    }
   }
+  return webglSupport;
 }
+
+// WebGL desteği oturum boyunca değişmez; abone olunacak bir şey yok
+const subscribeNever = () => () => {};
 
 export function Lanyard3D({
   widthMm,
@@ -50,11 +61,8 @@ export function Lanyard3D({
   const hostRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const [visible, setVisible] = useState(true);
-  const [supported, setSupported] = useState<boolean | null>(null);
-
-  useEffect(() => {
-    setSupported(hasWebGL());
-  }, []);
+  // Sunucuda null (bilinmiyor → iskelet), tarayıcıda gerçek destek
+  const supported = useSyncExternalStore(subscribeNever, hasWebGL, () => null);
 
   // Ekrandan çıkınca çizim döngüsünü durdur: hero'nun sürekli dönmesi sayfanın
   // geri kalanında boşuna GPU yakıyor ve zayıf makinelerde kaydırmayı tırmalıyor.

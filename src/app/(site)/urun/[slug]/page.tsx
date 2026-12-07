@@ -4,8 +4,12 @@ import type { Metadata } from "next";
 
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
-import { loadSettings, taxRate, readNumber } from "@/lib/settings";
+import { loadSettings, taxRate, readBoolean, readNumber } from "@/lib/settings";
+import { EXPRESS_VALUE, PRODUCTION_SPEED_OPTION } from "@/lib/production";
 import { formatPrintSize } from "@/lib/measure";
+import { SITE_NAME, jsonLd, siteUrl } from "@/lib/site";
+import { ProductGallery } from "@/components/product-gallery";
+import { TrackOnMount } from "@/components/analytics";
 import { Configurator, type ConfiguratorProduct } from "./_components/configurator";
 
 export async function generateMetadata({
@@ -16,11 +20,22 @@ export async function generateMetadata({
   const { slug } = await params;
   const product = await prisma.product.findUnique({
     where: { slug },
-    select: { name: true, summary: true },
+    select: { name: true, summary: true, isActive: true },
   });
 
-  if (!product) return { title: "Ürün bulunamadı" };
-  return { title: product.name, description: product.summary ?? undefined };
+  if (!product?.isActive) return { title: "Ürün bulunamadı", robots: { index: false } };
+  const path = `/urun/${slug}`;
+  return {
+    title: product.name,
+    description: product.summary ?? undefined,
+    alternates: { canonical: path },
+    openGraph: {
+      type: "website",
+      url: path,
+      title: `${product.name} · ${SITE_NAME}`,
+      description: product.summary ?? undefined,
+    },
+  };
 }
 
 export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -31,6 +46,10 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       where: { slug },
       include: {
         priceTiers: { orderBy: { minQuantity: "asc" } },
+        images: {
+          orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+          select: { url: true, alt: true },
+        },
         options: {
           orderBy: { sortOrder: "asc" },
           include: {
@@ -79,26 +98,81 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       unitPrice: Number(tier.unitPrice),
       requiresQuote: tier.requiresQuote,
     })),
-    options: product.options.map((link) => ({
-      id: link.option.id,
-      code: link.option.code,
-      label: link.option.label,
-      inputType: link.option.inputType,
-      helpText: link.option.helpText,
-      isRequired: link.isRequired,
-      values: link.option.values.map((value) => ({
-        id: value.id,
-        code: value.code,
-        label: value.label,
-        unitPriceDelta: Number(value.unitPriceDelta),
-        setupFee: Number(value.setupFee),
-        isDefault: value.isDefault,
+    // Tek etkin değeri kalan ücretsiz seçenek (ör. ekspres kapalıyken üretim
+    // süresi) seçim sunmuyor; gösterilmez
+    options: product.options
+      .filter(
+        (link) =>
+          link.option.values.length > 1 ||
+          // Tek değer ücretliyse gösterilir: gizlenirse fiyata yansımazdı
+          link.option.values.some(
+            (value) => Number(value.unitPriceDelta) > 0 || Number(value.setupFee) > 0,
+          ),
+      )
+      .map((link) => ({
+        id: link.option.id,
+        code: link.option.code,
+        label: link.option.label,
+        inputType: link.option.inputType,
+        helpText: link.option.helpText,
+        isRequired: link.isRequired,
+        values: link.option.values.map((value) => ({
+          id: value.id,
+          code: value.code,
+          label: productionSpeedLabel(link.option.code, value.code, value.label, settings),
+          unitPriceDelta: Number(value.unitPriceDelta),
+          setupFee: Number(value.setupFee),
+          isDefault: value.isDefault,
+        })),
       })),
-    })),
+  };
+
+  // Arama sonuçlarında fiyat aralığı — yalnızca sitede gösterilen fiyatlar
+  const visiblePrices = product.priceTiers
+    .filter((tier) => !tier.requiresQuote && Number(tier.unitPrice) > 0)
+    .map((tier) => Number(tier.unitPrice));
+  const productLd = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: product.name,
+    url: siteUrl(`/urun/${product.slug}`),
+    ...(product.summary || product.description
+      ? { description: product.summary ?? product.description }
+      : {}),
+    ...(product.images.length > 0
+      ? { image: product.images.map((image) => new URL(image.url, siteUrl("/")).toString()) }
+      : {}),
+    brand: { "@type": "Brand", name: SITE_NAME },
+    ...(visiblePrices.length > 0
+      ? {
+          offers: {
+            "@type": "AggregateOffer",
+            priceCurrency: "TRY",
+            lowPrice: Math.min(...visiblePrices).toFixed(2),
+            highPrice: Math.max(...visiblePrices).toFixed(2),
+            offerCount: visiblePrices.length,
+            availability: "https://schema.org/InStock",
+            url: siteUrl(`/urun/${product.slug}`),
+          },
+        }
+      : {}),
   };
 
   return (
     <div className="shell py-8 lg:py-12">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(productLd) }} />
+      <TrackOnMount
+        event={{
+          name: "view_item",
+          params: {
+            currency: "TRY",
+            ...(visiblePrices.length > 0 ? { value: Math.min(...visiblePrices) } : {}),
+            items: [
+              { item_id: product.slug, item_name: product.name, item_category: product.kind },
+            ],
+          },
+        }}
+      />
       <Link href="/" className="text-ink-muted text-sm hover:underline">
         ← Ürünler
       </Link>
@@ -114,19 +188,48 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         <Configurator
           product={data}
           taxRate={taxRate(settings)}
-          discountRate={customer?.discountRate === null ? null : Number(customer?.discountRate ?? 0) || null}
+          quoteAboveQuantity={readNumber(settings, "quote_threshold_quantity")}
+          pricesIncludeTax={readBoolean(settings, "prices_include_tax", false)}
+          discountRate={
+            customer?.discountRate === null ? null : Number(customer?.discountRate ?? 0) || null
+          }
           productionDays={readNumber(settings, "production_days")}
           isLoggedIn={Boolean(user)}
           templates={templates}
         />
       </div>
 
-      {product.description && (
-        <section className="panel mt-8 max-w-3xl px-5 py-5">
-          <h2 className="text-lg font-semibold">Ürün detayı</h2>
-          <p className="text-ink-soft mt-2 whitespace-pre-line">{product.description}</p>
-        </section>
+      {(product.images.length > 0 || product.description) && (
+        <div className="mt-10 grid items-start gap-8 lg:grid-cols-2">
+          {product.images.length > 0 && (
+            <section>
+              <h2 className="mb-3 text-lg font-semibold">Üretimden görüntüler</h2>
+              <ProductGallery images={product.images} productName={product.name} />
+            </section>
+          )}
+          {product.description && (
+            <section className="panel px-5 py-5">
+              <h2 className="text-lg font-semibold">Ürün detayı</h2>
+              <p className="text-ink-soft mt-2 whitespace-pre-line">{product.description}</p>
+            </section>
+          )}
+        </div>
       )}
     </div>
   );
+}
+
+/** Üretim süresi seçeneğinde süre etikete eklenir: "Ekspres · 2 iş günü" */
+function productionSpeedLabel(
+  optionCode: string,
+  valueCode: string,
+  label: string,
+  settings: Record<string, unknown>,
+) {
+  if (optionCode !== PRODUCTION_SPEED_OPTION) return label;
+  const days = readNumber(
+    settings,
+    valueCode === EXPRESS_VALUE ? "express_production_days" : "production_days",
+  );
+  return days ? `${label} · ${days} iş günü` : label;
 }

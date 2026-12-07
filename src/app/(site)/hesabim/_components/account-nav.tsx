@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 const LINKS = [
   { href: "/hesabim", label: "Siparişlerim", exact: true },
   { href: "/hesabim/adresler", label: "Adreslerim" },
+  { href: "/hesabim/bilgiler", label: "Hesap bilgileri" },
 ];
 
 export function AccountNav() {

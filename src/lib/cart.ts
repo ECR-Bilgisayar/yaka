@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { calculatePrice, calculateOrderTotals, type SelectedOptionInput } from "@/lib/pricing";
-import { loadSettings, taxRate } from "@/lib/settings";
+import { readNumber, readText, loadSettings, taxRate } from "@/lib/settings";
 import { toKurus, type Kurus } from "@/lib/money";
 
 /**
@@ -55,6 +55,8 @@ export type PricedCart = {
   grandTotal: Kurus;
   /** En az bir kalem teklif gerektiriyorsa sipariş verilemez */
   hasQuoteItems: boolean;
+  /** Panel › Kargo açıklaması (ör. "İstanbul içi elden teslim için bize yazın") */
+  shippingNote: string | null;
 };
 
 /** Ara toplama uyan kargo kuralını bulur; kural yoksa kargo ücretsizdir. */
@@ -88,7 +90,7 @@ export async function getPricedCart(userId: string): Promise<PricedCart> {
         },
       },
     }),
-    loadSettings(["tax_rate"]),
+    loadSettings(["tax_rate", "quote_threshold_quantity", "shipping_note"]),
     prisma.user.findUnique({ where: { id: userId }, select: { discountRate: true } }),
   ]);
 
@@ -101,6 +103,7 @@ export async function getPricedCart(userId: string): Promise<PricedCart> {
       subtotal: 0,
       shippingCost: 0,
       taxRate: rate,
+      shippingNote: readText(settings, "shipping_note"),
       taxAmount: 0,
       grandTotal: 0,
       hasQuoteItems: false,
@@ -144,6 +147,7 @@ export async function getPricedCart(userId: string): Promise<PricedCart> {
       })),
       selectedOptions: selected,
       discountRate,
+      quoteAboveQuantity: readNumber(settings, "quote_threshold_quantity"),
     });
 
     return {
@@ -198,6 +202,7 @@ export async function getPricedCart(userId: string): Promise<PricedCart> {
     subtotal: totals.subtotal,
     shippingCost: totals.shippingCost,
     taxRate: rate,
+    shippingNote: readText(settings, "shipping_note"),
     taxAmount: totals.taxAmount,
     grandTotal: totals.grandTotal,
     hasQuoteItems: items.some((item) => item.requiresQuote),

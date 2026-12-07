@@ -3,16 +3,18 @@
 import { useActionState, useState } from "react";
 
 import { registerAction, type FormState } from "../actions";
+import { BotTrap } from "@/components/bot-trap";
 
 const initialState: FormState = {};
 
-export function RegisterForm() {
+export function RegisterForm({ renderedAt }: { renderedAt: number }) {
   // Beklenti %99 kurumsal olduğu için varsayılan kurumsal
   const [accountType, setAccountType] = useState<"CORPORATE" | "INDIVIDUAL">("CORPORATE");
   const [state, formAction, pending] = useActionState(registerAction, initialState);
 
   return (
     <form action={formAction} className="mt-6 space-y-4">
+      <BotTrap renderedAt={renderedAt} />
       <fieldset>
         <legend className="field-label">Hesap tipi</legend>
         <div className="grid grid-cols-2 gap-2">
@@ -70,7 +72,13 @@ export function RegisterForm() {
               <label className="field-label" htmlFor="taxNumber">
                 Vergi no
               </label>
-              <input id="taxNumber" name="taxNumber" required className="field spec" inputMode="numeric" />
+              <input
+                id="taxNumber"
+                name="taxNumber"
+                required
+                className="field spec"
+                inputMode="numeric"
+              />
             </div>
           </div>
         </div>
@@ -81,7 +89,14 @@ export function RegisterForm() {
           <label className="field-label" htmlFor="email">
             E-posta
           </label>
-          <input id="email" name="email" type="email" required className="field" autoComplete="email" />
+          <input
+            id="email"
+            name="email"
+            type="email"
+            required
+            className="field"
+            autoComplete="email"
+          />
         </div>
         <div>
           <label className="field-label" htmlFor="phone">

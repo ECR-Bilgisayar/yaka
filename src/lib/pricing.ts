@@ -37,6 +37,8 @@ export type PriceInput = {
   selectedOptions: SelectedOptionInput[];
   /** Müşteriye özel indirim yüzdesi (cari çalışılan kurumsal hesaplar) */
   discountRate?: number | null;
+  /** Panel: bu adedin üstünde fiyat gösterilmez, teklif formuna yönlendirilir */
+  quoteAboveQuantity?: number | null;
 };
 
 export type PriceBreakdown = {
@@ -74,13 +76,10 @@ export function resolveTier(
     if (tier.maxQuantity !== null && quantity > tier.maxQuantity) continue;
     match = tier;
   }
-  // Adet en üst kademenin de üstündeyse üst sınırsız kademeye düş
-  if (!match && sorted.length > 0) {
-    const openEnded = sorted.filter((t) => t.maxQuantity === null);
-    if (openEnded.length > 0) {
-      match = openEnded[openEnded.length - 1];
-    }
-  }
+  // Uyan kademe yoksa null: fiyat yok → sepet ve sayfa teklife yönlendirir.
+  // (Eskiden üst sınırsız kademeye düşülüyordu; panelden ara kademe
+  // silinince o aralıktaki adetler en ucuz fiyattan sipariş edilebiliyordu.
+  // Üst sınırsız kademeyi aşan adet zaten o kademeye uyar.)
   return match;
 }
 
@@ -114,7 +113,11 @@ export function calculatePrice(input: PriceInput): PriceBreakdown {
     discountAmount: subtotal - lineTotal,
     lineTotal,
     appliedTier: tier,
-    requiresQuote: tier?.requiresQuote ?? false,
+    requiresQuote:
+      (tier?.requiresQuote ?? false) ||
+      (input.quoteAboveQuantity != null &&
+        input.quoteAboveQuantity > 0 &&
+        quantity > input.quoteAboveQuantity),
     belowMinimum,
     missingTiers: tiers.length === 0,
   };

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { addToCart } from "@/app/(site)/sepet/actions";
+import { track } from "@/lib/analytics";
 
 import { calculatePrice, type SelectedOptionInput } from "@/lib/pricing";
 import { formatKurus, toKurus } from "@/lib/money";
@@ -53,6 +54,8 @@ export function Configurator({
   product,
   taxRate,
   discountRate,
+  quoteAboveQuantity,
+  pricesIncludeTax,
   productionDays,
   isLoggedIn,
   templates,
@@ -60,6 +63,10 @@ export function Configurator({
   product: ConfiguratorProduct;
   taxRate: number;
   discountRate: number | null;
+  /** Panel: bu adedin üstü teklif formuna yönlendirilir */
+  quoteAboveQuantity: number | null;
+  /** Panel: birim fiyatlar KDV dahil gösterilsin */
+  pricesIncludeTax: boolean;
   productionDays: number | null;
   isLoggedIn: boolean;
   templates: Array<{
@@ -120,8 +127,16 @@ export function Configurator({
         tiers: product.tiers,
         selectedOptions,
         discountRate,
+        quoteAboveQuantity,
       }),
-    [quantity, product.minQuantity, product.tiers, selectedOptions, discountRate],
+    [
+      quantity,
+      product.minQuantity,
+      product.tiers,
+      selectedOptions,
+      discountRate,
+      quoteAboveQuantity,
+    ],
   );
 
   // Fiyat gösterilemiyorsa teklif formuna yönlendiriyoruz — uydurma fiyat yok
@@ -190,9 +205,7 @@ export function Configurator({
               <h2 className="font-semibold">{option.label}</h2>
               {!option.isRequired && <span className="badge">isteğe bağlı</span>}
             </div>
-            {option.helpText && (
-              <p className="text-ink-muted mt-1 text-sm">{option.helpText}</p>
-            )}
+            {option.helpText && <p className="text-ink-muted mt-1 text-sm">{option.helpText}</p>}
 
             <div className="mt-3 flex flex-wrap gap-2">
               {option.values.map((value) => {
@@ -213,6 +226,11 @@ export function Configurator({
                     {value.unitPriceDelta > 0 && (
                       <span className="spec text-ink-muted ml-1.5 text-xs">
                         +{formatKurus(toKurus(value.unitPriceDelta))}
+                      </span>
+                    )}
+                    {value.setupFee > 0 && (
+                      <span className="spec text-ink-muted ml-1.5 text-xs">
+                        +{formatKurus(toKurus(value.setupFee))} sabit
                       </span>
                     )}
                   </button>
@@ -332,8 +350,8 @@ export function Configurator({
 
                 {design.isValid === false && (
                   <p className="border-amber-line/30 text-ink-soft mt-3 rounded-[6px] border bg-[#fbf3e3] px-3 py-2 text-sm">
-                    Dosyanın çözünürlüğü baskı için düşük görünüyor. Siparişi yine de
-                    verebilirsiniz — üretim öncesi kontrol edip sizi arayacağız.
+                    Dosyanın çözünürlüğü baskı için düşük görünüyor. Siparişi yine de verebilirsiniz
+                    — üretim öncesi kontrol edip sizi arayacağız.
                   </p>
                 )}
                 {design.isValid === null && (
@@ -453,9 +471,15 @@ export function Configurator({
               <>
                 <dl className="space-y-1.5 text-sm">
                   <div className="flex items-baseline justify-between">
-                    <dt className="text-ink-soft">Birim fiyat</dt>
+                    <dt className="text-ink-soft">
+                      Birim fiyat {pricesIncludeTax ? "(KDV dahil)" : "(KDV hariç)"}
+                    </dt>
                     <dd className={`spec font-medium ${flash ? "tier-drop" : ""}`}>
-                      {formatKurus(breakdown.unitPrice)}
+                      {formatKurus(
+                        pricesIncludeTax
+                          ? Math.round(breakdown.unitPrice * (1 + taxRate / 100))
+                          : breakdown.unitPrice,
+                      )}
                     </dd>
                   </div>
                   <div className="flex justify-between">
@@ -487,7 +511,12 @@ export function Configurator({
                   <span className="spec text-xl font-bold">{formatKurus(grandTotal)}</span>
                 </div>
 
-                {nextTierHint(product.tiers, quantity, breakdown.optionUnitDelta)}
+                {nextTierHint(
+                  product.tiers,
+                  quantity,
+                  breakdown.optionUnitDelta,
+                  quoteAboveQuantity,
+                )}
 
                 {isLoggedIn ? (
                   <button
@@ -510,8 +539,25 @@ export function Configurator({
                           customerNote: note,
                         });
 
-                        if (result.ok) router.push("/sepet");
-                        else setCartError(result.error);
+                        if (result.ok) {
+                          track({
+                            name: "add_to_cart",
+                            params: {
+                              currency: "TRY",
+                              value: breakdown.lineTotal / 100,
+                              items: [
+                                {
+                                  item_id: product.slug,
+                                  item_name: product.name,
+                                  item_category: product.kind,
+                                  price: breakdown.unitPrice / 100,
+                                  quantity,
+                                },
+                              ],
+                            },
+                          });
+                          router.push("/sepet");
+                        } else setCartError(result.error);
                       });
                     }}
                   >
@@ -549,9 +595,17 @@ function nextTierHint(
   tiers: ConfiguratorProduct["tiers"],
   quantity: number,
   optionDelta: number,
+  quoteAboveQuantity: number | null,
 ) {
   const upcoming = tiers
-    .filter((tier) => tier.minQuantity > quantity && tier.unitPrice > 0 && !tier.requiresQuote)
+    .filter(
+      (tier) =>
+        tier.minQuantity > quantity &&
+        tier.unitPrice > 0 &&
+        !tier.requiresQuote &&
+        // Teklif eşiğinin üstündeki kademe sitede fiyatlanmıyor
+        !(quoteAboveQuantity && tier.minQuantity > quoteAboveQuantity),
+    )
     .sort((a, b) => a.minQuantity - b.minQuantity)[0];
 
   if (!upcoming) return null;
@@ -570,8 +624,8 @@ function nextTierHint(
 
   return (
     <p className="border-sage-500/25 bg-sage-50 text-sage-600 mt-3 rounded-[6px] border px-3 py-2 text-sm">
-      <span className="spec">{upcoming.minQuantity.toLocaleString("tr-TR")}</span> adete
-      çıkarsanız birim fiyat <span className="spec">%{percent}</span> düşüyor.
+      <span className="spec">{upcoming.minQuantity.toLocaleString("tr-TR")}</span> adete çıkarsanız
+      birim fiyat <span className="spec">%{percent}</span> düşüyor.
     </p>
   );
 }

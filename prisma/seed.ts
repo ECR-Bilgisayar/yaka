@@ -2,6 +2,8 @@ import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import bcrypt from "bcryptjs";
 import { randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 
 import { PrismaClient } from "../src/generated/prisma/client";
 
@@ -92,6 +94,19 @@ async function seedOptions() {
         { code: "yes", label: "Evet, yaka poşeti ekle", sortOrder: 2 },
       ],
     },
+    {
+      // Ekspres seçeneği kapalı başlar: panelde Seçenekler'den ücreti girilip
+      // açılınca ürün sayfasında görünür (süre Ayarlar › ekspres üretim süresi)
+      code: "production_speed",
+      label: "Üretim süresi",
+      inputType: "SELECT" as const,
+      helpText: "Ekspres üretimde siparişiniz sıradaki işlerin önüne alınır.",
+      sortOrder: 60,
+      values: [
+        { code: "standard", label: "Standart", sortOrder: 1, isDefault: true },
+        { code: "express", label: "Ekspres", sortOrder: 2, isActive: false },
+      ],
+    },
   ];
 
   const result: Record<string, string> = {};
@@ -125,6 +140,7 @@ async function seedOptions() {
           label: value.label,
           sortOrder: value.sortOrder,
           isDefault: "isDefault" in value ? Boolean(value.isDefault) : false,
+          isActive: "isActive" in value ? Boolean(value.isActive) : true,
           // Fiyat farkları panelden girilecek
           unitPriceDelta: 0,
           setupFee: 0,
@@ -184,7 +200,7 @@ async function seedProduct(
         productId: product.id,
         optionId,
         sortOrder: index,
-        isRequired: code !== "accessory" && code !== "card_pouch",
+        isRequired: code !== "accessory" && code !== "card_pouch" && code !== "production_speed",
       },
     });
   }
@@ -214,7 +230,7 @@ async function seedSettings() {
     { key: "tax_rate", value: 20, label: "KDV oranı (%)" },
     { key: "prices_include_tax", value: false, label: "Fiyatlar KDV dahil gösterilsin mi" },
     { key: "min_order_quantity", value: 50, label: "Minimum sipariş adedi" },
-    { key: "production_days", value: null, label: "Standart üretim süresi (iş günü)" },
+    { key: "production_days", value: 5, label: "Standart üretim süresi (iş günü)" },
     { key: "express_production_days", value: null, label: "Ekspres üretim süresi (iş günü)" },
     { key: "shipping_carrier", value: null, label: "Anlaşmalı kargo firması" },
     { key: "shipping_note", value: null, label: "Kargo açıklaması (sitede gösterilir)" },
@@ -223,6 +239,11 @@ async function seedSettings() {
     { key: "moka_installments", value: null, label: "Azami taksit sayısı" },
     { key: "proof_required", value: true, label: "Baskı öncesi dijital onay zorunlu" },
     { key: "proof_expiry_days", value: 7, label: "Onay bekleme süresi (gün)" },
+    {
+      key: "proof_second_reminder_days",
+      value: 2,
+      label: "İkinci onay hatırlatması, ilkinden kaç gün sonra (0 = gönderme)",
+    },
     { key: "included_revisions", value: 2, label: "Tasarım hizmetinde dahil revizyon" },
     { key: "quote_threshold_quantity", value: null, label: "Bu adedin üstünde teklif formuna yönlendir" },
     { key: "whatsapp_number", value: null, label: "WhatsApp destek numarası" },
@@ -230,6 +251,21 @@ async function seedSettings() {
     { key: "company_tax_office", value: null, label: "Vergi dairesi" },
     { key: "company_tax_number", value: null, label: "Vergi numarası" },
     { key: "company_address", value: null, label: "Şirket adresi" },
+    { key: "contact_email", value: null, label: "İletişim e-postası (sitede gösterilir)" },
+    { key: "contact_phone", value: null, label: "İletişim telefonu (sitede gösterilir)" },
+    {
+      key: "notification_email",
+      value: null,
+      label: "Yeni sipariş ve teklif bildirimlerinin gideceği e-posta (virgülle birden fazla)",
+    },
+    { key: "ga_measurement_id", value: null, label: "Google Analytics 4 ölçüm kimliği (G-…)" },
+    { key: "google_ads_id", value: null, label: "Google Ads etiket kimliği (AW-…, isteğe bağlı)" },
+    { key: "abandoned_cart_enabled", value: true, label: "Terk edilen sepet hatırlatması açık" },
+    {
+      key: "abandoned_cart_delay_hours",
+      value: 3,
+      label: "Sepete son dokunuştan kaç saat sonra hatırlatılsın",
+    },
   ];
 
   for (const setting of settings) {
@@ -253,6 +289,7 @@ async function seedSitePages() {
     { slug: "kvkk-aydinlatma-metni", title: "KVKK Aydınlatma Metni" },
     { slug: "iade-ve-iptal-kosullari", title: "İade ve İptal Koşulları" },
     { slug: "gizlilik-politikasi", title: "Gizlilik Politikası" },
+    { slug: "cerez-politikasi", title: "Çerez Politikası" },
   ];
 
   for (const page of pages) {
@@ -260,6 +297,34 @@ async function seedSitePages() {
       where: { slug: page.slug },
       update: {},
       create: { slug: page.slug, title: page.title, content: "", isActive: false },
+    });
+  }
+}
+
+/// Açılış sayfaları taslak olarak açılır (prisma/landing-pages.json);
+/// metin okunup panelden yayına alınır. Var olan sayfaya dokunulmaz.
+async function seedLandingPages() {
+  type Seed = {
+    slug: string;
+    sortOrder: number;
+    productKind: "LANYARD" | "CARD" | null;
+    showPriceTable: boolean;
+    title: string;
+    heading: string;
+    description: string;
+    intro: string;
+    body: string;
+    faqs: Array<{ question: string; answer: string }>;
+  };
+  const pages = JSON.parse(
+    readFileSync(path.join(import.meta.dirname, "landing-pages.json"), "utf8"),
+  ) as Seed[];
+
+  for (const page of pages) {
+    await prisma.landingPage.upsert({
+      where: { slug: page.slug },
+      update: {},
+      create: { ...page, isActive: false },
     });
   }
 }
@@ -307,7 +372,7 @@ async function main() {
       printWidthMm: 900,
       sortOrder: 1,
     },
-    ["width", "print_side", "print_tech", "accessory"],
+    ["width", "print_side", "print_tech", "accessory", "production_speed"],
     optionIds,
   );
 
@@ -321,7 +386,7 @@ async function main() {
       printWidthMm: 920,
       sortOrder: 2,
     },
-    ["width", "print_side", "print_tech", "accessory"],
+    ["width", "print_side", "print_tech", "accessory", "production_speed"],
     optionIds,
   );
 
@@ -335,7 +400,7 @@ async function main() {
       printHeightMm: 130,
       sortOrder: 3,
     },
-    ["print_side"],
+    ["print_side", "production_speed"],
     optionIds,
   );
 
@@ -350,7 +415,7 @@ async function main() {
       printHeightMm: 140,
       sortOrder: 4,
     },
-    ["print_side", "card_pouch"],
+    ["print_side", "card_pouch", "production_speed"],
     optionIds,
   );
 
@@ -361,6 +426,9 @@ async function main() {
 
   await seedSitePages();
   console.log("  yasal sayfa taslakları hazır");
+
+  await seedLandingPages();
+  console.log("  açılış sayfası taslakları hazır");
 
   await seedAdmin();
 }

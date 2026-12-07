@@ -1,8 +1,12 @@
 "use server";
 
+import { after } from "next/server";
 import { z } from "zod";
 
 import { prisma } from "@/lib/prisma";
+import { notifyQuoteRequested } from "@/lib/notifications";
+import { clientIp, hit, tooManyMessage } from "@/lib/rate-limit";
+import { isLikelyBot } from "@/lib/bot-trap";
 
 export type QuoteFormState = { error?: string; success?: string };
 
@@ -26,6 +30,14 @@ export async function submitQuote(
   _prev: QuoteFormState,
   formData: FormData,
 ): Promise<QuoteFormState> {
+  const done: QuoteFormState = {
+    success: "Talebiniz bize ulaştı. En kısa sürede fiyat teklifiyle size dönüş yapacağız.",
+  };
+  // Bota başarılı görünür ama hiçbir şey kaydedilmez, e-posta gitmez
+  if (isLikelyBot(formData)) return done;
+  const limited = await hit("quote", await clientIp());
+  if (!limited.ok) return { error: tooManyMessage(limited.retryAfterSeconds) };
+
   const quantityRaw = formData.get("quantity");
 
   const parsed = schema.safeParse({
@@ -41,10 +53,8 @@ export async function submitQuote(
     return { error: parsed.error.issues[0]?.message ?? "Bilgileri kontrol edin." };
   }
 
-  await prisma.quoteRequest.create({ data: parsed.data });
+  const quote = await prisma.quoteRequest.create({ data: parsed.data, select: { id: true } });
+  after(() => notifyQuoteRequested(quote.id));
 
-  return {
-    success:
-      "Talebiniz bize ulaştı. En kısa sürede fiyat teklifiyle size dönüş yapacağız.",
-  };
+  return done;
 }

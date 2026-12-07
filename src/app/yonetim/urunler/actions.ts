@@ -236,3 +236,147 @@ export async function deletePriceTier(tierId: string): Promise<ActionResult> {
   revalidatePath("/yonetim/fiyatlar");
   return { ok: true };
 }
+
+// ------------------------------------------------------------ ürün görselleri
+
+/**
+ * Ürün görselleri herkese açık olmalı; bu yüzden "SAMPLE" (örnek görsel)
+ * türüyle yüklenir — /api/dosya herkese açık türleri yetki sormadan servis
+ * eder. Görselin adresi yükleme kaydından alınır, istemciden gelen adrese
+ * güvenilmez.
+ */
+
+const MAX_PRODUCT_IMAGES = 12;
+
+async function refreshProduct(productId: string) {
+  const product = await prisma.product.findUnique({
+    where: { id: productId },
+    select: { slug: true },
+  });
+  revalidatePath(`/yonetim/urunler/${productId}`);
+  revalidatePath("/");
+  if (product) revalidatePath(`/urun/${product.slug}`);
+}
+
+const addImageSchema = z.object({
+  productId: z.string().min(1),
+  uploadId: z.string().min(1),
+  alt: z.string().trim().max(200).optional(),
+});
+
+export async function addProductImage(payload: unknown): Promise<ActionResult> {
+  const admin = await requireAdmin();
+  if (!admin) return { ok: false, error: "Yönetici yetkisi gerekiyor." };
+
+  const parsed = addImageSchema.safeParse(payload);
+  if (!parsed.success) return { ok: false, error: "Geçersiz istek." };
+  const { productId, uploadId, alt } = parsed.data;
+
+  const [upload, existing] = await Promise.all([
+    prisma.upload.findUnique({
+      where: { id: uploadId },
+      select: { url: true, kind: true, mimeType: true },
+    }),
+    prisma.productImage.aggregate({
+      where: { productId },
+      _count: { _all: true },
+      _max: { sortOrder: true },
+    }),
+  ]);
+
+  if (!upload || upload.kind !== "SAMPLE" || !upload.mimeType.startsWith("image/")) {
+    return { ok: false, error: "Görsel bulunamadı, yeniden yükleyin." };
+  }
+  if (existing._count._all >= MAX_PRODUCT_IMAGES) {
+    return { ok: false, error: `Bir ürüne en fazla ${MAX_PRODUCT_IMAGES} görsel eklenebilir.` };
+  }
+
+  await prisma.productImage.create({
+    data: {
+      productId,
+      url: upload.url,
+      alt: alt || null,
+      sortOrder: (existing._max.sortOrder ?? -1) + 1,
+    },
+  });
+
+  await refreshProduct(productId);
+  return { ok: true };
+}
+
+const updateImageSchema = z.object({
+  imageId: z.string().min(1),
+  alt: z.string().trim().max(200),
+});
+
+export async function updateProductImage(payload: unknown): Promise<ActionResult> {
+  const admin = await requireAdmin();
+  if (!admin) return { ok: false, error: "Yönetici yetkisi gerekiyor." };
+
+  const parsed = updateImageSchema.safeParse(payload);
+  if (!parsed.success) return { ok: false, error: "Geçersiz istek." };
+
+  const image = await prisma.productImage.update({
+    where: { id: parsed.data.imageId },
+    data: { alt: parsed.data.alt || null },
+    select: { productId: true },
+  });
+
+  await refreshProduct(image.productId);
+  return { ok: true };
+}
+
+const moveImageSchema = z.object({
+  imageId: z.string().min(1),
+  direction: z.enum(["up", "down"]),
+});
+
+/** Görseli bir sıra öne/arkaya alır; ilk görsel kartlarda kapak olarak kullanılır */
+export async function moveProductImage(payload: unknown): Promise<ActionResult> {
+  const admin = await requireAdmin();
+  if (!admin) return { ok: false, error: "Yönetici yetkisi gerekiyor." };
+
+  const parsed = moveImageSchema.safeParse(payload);
+  if (!parsed.success) return { ok: false, error: "Geçersiz istek." };
+
+  const image = await prisma.productImage.findUnique({
+    where: { id: parsed.data.imageId },
+    select: { productId: true },
+  });
+  if (!image) return { ok: false, error: "Görsel bulunamadı." };
+
+  const images = await prisma.productImage.findMany({
+    where: { productId: image.productId },
+    orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+    select: { id: true },
+  });
+  const order = images.map((row) => row.id);
+  const index = order.indexOf(parsed.data.imageId);
+  const target = parsed.data.direction === "up" ? index - 1 : index + 1;
+  if (target < 0 || target >= order.length) return { ok: true };
+
+  [order[index], order[target]] = [order[target], order[index]];
+
+  // Sıralar 0..n olarak yeniden yazılır; eski kayıtlardaki eşit sıralar da düzelir
+  await prisma.$transaction(
+    order.map((id, sortOrder) =>
+      prisma.productImage.update({ where: { id }, data: { sortOrder } }),
+    ),
+  );
+
+  await refreshProduct(image.productId);
+  return { ok: true };
+}
+
+export async function deleteProductImage(imageId: string): Promise<ActionResult> {
+  const admin = await requireAdmin();
+  if (!admin) return { ok: false, error: "Yönetici yetkisi gerekiyor." };
+
+  const image = await prisma.productImage.delete({
+    where: { id: imageId },
+    select: { productId: true },
+  });
+
+  await refreshProduct(image.productId);
+  return { ok: true };
+}

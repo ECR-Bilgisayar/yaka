@@ -36,7 +36,30 @@ pnpm build        # üretim derlemesi
 pnpm typecheck    # tsc --noEmit
 pnpm db:migrate   # şema değişikliği + migration
 pnpm db:studio    # Prisma Studio
+pnpm test         # birim testleri (fiyat, sipariş kuralları, raporlar…)
+pnpm test:e2e     # uçtan uca testler — aşağıya bakın
 ```
+
+## Uçtan uca testler
+
+Gerçek tarayıcıyla (Playwright) sitenin ana akışlarını dener: sipariş → havale →
+baskı onayı → kargo, teklif → sipariş → sözleşme onayı, kayıt ve KVKK (verilerimi
+indir, hesabımı kapat), sepet hatırlatması, yönetim paneli ve raporlar.
+
+```bash
+createdb yaka_test
+E2E_DATABASE_URL="postgresql://postgres:postgres@localhost:5432/yaka_test" pnpm test:e2e
+```
+
+- **Ayrı bir veritabanı gerekir ve her çalıştırmada sıfırlanır.** Adında `test`
+  geçmeyen veritabanında çalışmayı reddeder — gerçek veritabanını vermeyin.
+- Site 3200, sahte SMTP 2626 portunda açılır; e-postalar `e2e/.mail/` klasörüne
+  düşer, hiçbir yere gönderilmez. Dosyalar yerel depoya (`.data/`) yazılır, S3'e
+  gidilmez. Aynı klasörde `pnpm dev` açıksa önce kapatın.
+- Tarayıcı ilk seferde: `pnpm exec playwright install chromium`.
+- GitHub'da her push'ta otomatik çalışır (`.github/workflows/testler.yml`);
+  hata olursa rapor "Actions" sekmesinde indirilebilir.
+
 
 ## Yapı
 
@@ -106,12 +129,7 @@ dışında 403 döner.
 
 Vercel + Neon + Supabase Storage adımları için [YAYIN.md](YAYIN.md).
 
-## Sıradaki işler
+## Durum ve sıradaki işler
 
-- [ ] Moka entegrasyonu (veri modeli hazır, `Payment` tablosu bekliyor)
-- [ ] Havale dekont bildirimi ekranı
-- [ ] Baskı öncesi onay (proof) gönderme/onaylama arayüzü
-- [ ] Ürün görseli yükleme ekranı
-- [ ] E-posta bildirimleri, e-fatura entegrasyonu
-- [ ] Çerez bildirimi
-# yaka
+Neyin hazır olduğu, yayın için yapılacaklar (SQL sırası, ortam değişkenleri)
+ve bekleyen kararlar [DURUM.md](DURUM.md) içinde.

@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { z } from "zod";
 
 import { prisma } from "@/lib/prisma";
@@ -9,6 +10,9 @@ import { getPricedCart } from "@/lib/cart";
 import { generateOrderNumber } from "@/lib/order-number";
 import { toLira } from "@/lib/money";
 import { loadSettings, readBoolean } from "@/lib/settings";
+import { notifyOrderPlaced } from "@/lib/notifications";
+import { acceptTerms } from "@/lib/terms";
+import { attributeOrderToReminder } from "@/lib/cart-reminders";
 
 export type CheckoutState = { error?: string; orderNumber?: string };
 
@@ -63,14 +67,17 @@ export async function placeOrder(payload: unknown): Promise<CheckoutState> {
     : 0;
 
   const orderNumber = await generateOrderNumber();
-
   const order = await prisma.$transaction(async (tx) => {
+    // Sözleşme onayı formda zorunlu; onaylanan metin arşivlenip siparişe bağlanır
+    const terms = await acceptTerms(tx);
     const created = await tx.order.create({
       data: {
         orderNumber,
         userId: user.id,
         status: "AWAITING_PAYMENT",
-        // Moka henüz bağlı değil; havale hesabı tanımlıysa o yolla ilerliyoruz
+        // Başlangıç tercihi: havale hesabı varsa havale. Kartla ödeme açıksa
+        // müşteri sipariş sayfasında kartı da seçebilir; ödeme hangi yolla
+        // alınırsa siparişe o yazılır (bkz. lib/payments)
         paymentMethod: bankAccounts > 0 ? "BANK_TRANSFER" : "MOKA",
         paymentStatus: "PENDING",
         subtotal: toLira(cart.subtotal),
@@ -84,6 +91,7 @@ export async function placeOrder(payload: unknown): Promise<CheckoutState> {
         contactEmail: user.email ?? null,
         contactPhone: data.shipping.phone,
         customerNote: data.customerNote,
+        ...terms,
         items: {
           create: priceable.map((item) => ({
             productId: item.productId,
@@ -112,6 +120,9 @@ export async function placeOrder(payload: unknown): Promise<CheckoutState> {
       select: { id: true, orderNumber: true },
     });
 
+    // Sepet hatırlatmasından sonra geldiyse raporda o hatırlatmaya yazılır
+    await attributeOrderToReminder(tx, { userId: user.id, orderId: created.id });
+
     // Siparişe dönüşen kalemler sepetten çıkarılır
     await tx.cartItem.deleteMany({
       where: { id: { in: priceable.map((item) => item.id) } },
@@ -139,6 +150,9 @@ export async function placeOrder(payload: unknown): Promise<CheckoutState> {
   revalidatePath("/sepet");
   revalidatePath("/hesabim");
   revalidatePath("/yonetim/siparisler");
+
+  // Müşteriye onay, yöneticiye yeni sipariş e-postası — yanıt gittikten sonra
+  after(() => notifyOrderPlaced(order.id));
 
   return { orderNumber: order.orderNumber };
 }

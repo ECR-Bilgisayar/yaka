@@ -49,6 +49,17 @@ fazlasıyla yeter; dolarsa Supabase'e taşımak yarım saatlik iş.
 Supabase Storage S3 uyumlu olduğu için kodda değişiklik gerekmiyor; sadece
 aşağıdaki değişkenleri doldurmak yeterli.
 
+### Büyük dosyalar ve doğrudan yükleme
+
+Tasarım dosyaları (100 MB'a kadar) tarayıcıdan **doğrudan** depoya yüklenir;
+uygulama sunucusunun istek sınırına (Vercel'de ~4,5 MB) takılmaz. Bunun için
+bucket'ın tarayıcıdan gelen `PUT` isteğine izin vermesi (CORS) gerekir.
+
+Doğrudan yükleme olmazsa site otomatik olarak sunucu üzerinden yüklemeye
+düşer; küçük dosyalar yine yüklenir ama Vercel'de 4,5 MB üstü dosyalar hata
+verir. Kontrol: büyük bir PDF yükleyin; tarayıcı konsolunda
+`[yukle] doğrudan yükleme başarısız` görüyorsanız bucket CORS ayarı eksiktir.
+
 ---
 
 ## 4. Vercel
@@ -78,12 +89,41 @@ yayında şema güncel kalır.
 | `S3_BUCKET` | `yaka-ipi` |
 | `S3_ACCESS_KEY_ID` | Supabase S3 access key |
 | `S3_SECRET_ACCESS_KEY` | Supabase S3 secret |
-| `S3_PUBLIC_BASE_URL` | `https://<proje-ref>.supabase.co/storage/v1/object/public/yaka-ipi` |
+| `S3_PUBLIC_BASE_URL` | **Boş bırakın** (bucket private). Dolu olursa ürün görselleri ve şablonlar bu adresten istenir, private bucket'ta açılmaz. Sadece herkese açık ayrı bir bucket kullanılırsa doldurulur. |
 | `NEXT_PUBLIC_SITE_URL` | `https://alanadiniz.com` |
+| `SMTP_HOST` | E-posta sunucusu (örn. `smtp.yandex.com.tr`) |
+| `SMTP_PORT` | `587` (STARTTLS) ya da `465` (SSL) |
+| `SMTP_USER` / `SMTP_PASSWORD` | Gönderen posta kutusunun bilgileri |
+| `MAIL_FROM` | `Logolu Yaka İpi <bilgi@logoluyakaipi.com>` |
+| `MAIL_ADMIN_TO` | *(isteğe bağlı)* Panelde bildirim adresi boşsa kullanılır |
+| `CRON_SECRET` | `openssl rand -base64 32` çıktısı — günlük hatırlatma görevi için |
 
 5. **Deploy**
 
 ---
+
+### Zamanlanmış görev (günlük hatırlatmalar)
+
+`vercel.json` içindeki görev her gün 10:00'da (TSİ) `/api/cron/gunluk`
+adresini çağırır; Vercel `CRON_SECRET` değerini başlıkta kendisi gönderir.
+Görev iki iş yapar:
+
+- **Baskı onayı hatırlatması:** onay görselinin son günü (Ayarlar › Onay
+  bekleme süresi) geçmiş ve müşteri yanıt vermemişse müşteriye hatırlatma
+  gider; hâlâ yanıt yoksa ikinci ve son hatırlatma (varsayılan 2 gün sonra;
+  Ayarlar › Üretim & onay'dan değişir, 0 = gönderme). Yöneticiye o günün
+  listesi gider. Her zaman açık.
+- **Terk edilen sepet hatırlatması:** panelden açılana kadar (Ayarlar › Sepet
+  hatırlatma) hiçbir şey göndermez.
+
+Vercel Pro planındaysanız `schedule` değerini saatlik (`0 * * * *`)
+yapabilirsiniz; Hobby planı günde bir çalıştırmaya izin verir.
+
+Vercel dışı bir sunucuda aynı adresi bir zamanlayıcıyla çağırın:
+
+```bash
+curl -H "Authorization: Bearer $CRON_SECRET" https://alanadiniz.com/api/cron/gunluk
+```
 
 ## 5. İlk veriyi yükle
 
@@ -93,6 +133,10 @@ Yayın tamamlandıktan sonra, yerel makineden üretim veritabanına bağlanıp
 ```bash
 DATABASE_URL="<neon-connection-string>" SEED_ADMIN_EMAIL="siz@ecrbilgisayar.com" SEED_ADMIN_PASSWORD="<güçlü-bir-şifre>" pnpm db:seed
 ```
+
+> **Veritabanı zaten kuruluysa** (seed daha önce çalıştıysa) seed yerine
+> `sql/` klasöründeki dosyaları DURUM.md'de yazan sırayla çalıştırın; yeni ayar
+> alanlarını ve açılış sayfası taslaklarını onlar ekler.
 
 Bu komut ürünleri, seçenek gruplarını, ayarları ve yönetici hesabını açar.
 Fiyatları **oluşturmaz** — onları panelden gireceksiniz.
@@ -140,17 +184,19 @@ Yasal metin girilmeyen sayfa yayınlanmaz.
 
 | Konu | Durum |
 |---|---|
-| Online ödeme (Moka) | **Bağlanmadı.** Sipariş "ödeme bekleniyor" olarak açılıyor, havale hesapları gösteriliyor. Onay sonrası bağlanacak. |
-| Baskı öncesi onay (proof) arayüzü | Veri modeli hazır, ekranlar yapılmadı |
-| E-posta bildirimleri | Yok — sipariş bildirimi panelden takip ediliyor |
-| E-fatura entegrasyonu | Yok |
-| Çerez bildirimi | Yok |
+| Online ödeme (Moka) | **Altyapı hazır, Moka'ya özel kısım bekliyor.** Kartla ödeme akışı (başlatma, dönüş, sipariş "ödeme alındı", e-postalar, kayıtlar) test sağlayıcısıyla çalışıyor. `src/lib/payments/moka.ts` içindeki iki fonksiyon Moka dokümanına göre tamamlanınca açılır. O zamana kadar müşteri havaleyle öder. |
+| E-fatura entegrasyonu | Yok — sağlayıcı seçilince |
 
 ---
 
 ## Sonradan Moka bağlanırken
 
-`.env`'e `MOKA_*` değerleri girilecek ve ödeme adımı sipariş oluşturma akışına
-eklenecek. Veri modeli hazır: `Payment` tablosunda sağlayıcı referansları ve
-ham yanıtları tutacak alanlar duruyor, sipariş durumu `AWAITING_PAYMENT`'tan
-`PAYMENT_RECEIVED`'a geçiyor. Mevcut havale akışı bozulmadan yanına eklenir.
+Ayrıntı DURUM.md › "Kartla ödeme (Moka)". Kısaca:
+
+1. Moka'dan hangi ürünün açık olduğunu öğrenin: **Ortak Ödeme Sayfası** (kart
+   Moka'nın sayfasında girilir — önerilen) ya da 3D doğrudan ödeme.
+2. `src/lib/payments/moka.ts` içinde `start` ve `verifyCallback`'i Moka
+   dokümanına göre doldurun, `IMPLEMENTED = true` yapın.
+3. `.env`: `PAYMENT_PROVIDER="moka"`, `MOKA_DEALER_CODE`, `MOKA_USERNAME`,
+   `MOKA_PASSWORD`, önce `MOKA_TEST_MODE="true"` ile Moka test kartlarıyla deneyin.
+4. Moka panelinde dönüş adresi: `https://logoluyakaipi.com/api/odeme/moka`.

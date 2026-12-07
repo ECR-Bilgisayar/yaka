@@ -24,6 +24,17 @@ export const ACCEPTED_IMAGE_TYPES = [
   "image/svg+xml",
 ] as const;
 
+/** Fatura dosyaları — DIA'dan PDF (e-Arşiv/e-Fatura XML'i de kabul edilir) */
+export const ACCEPTED_INVOICE_TYPES = [
+  "application/pdf",
+  "application/xml",
+  "text/xml",
+  "image/png",
+  "image/jpeg",
+] as const;
+export const INVOICE_ACCEPT_ATTR = ".pdf,.xml,.png,.jpg,.jpeg";
+export const MAX_INVOICE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
+
 export const MAX_DESIGN_SIZE_BYTES = 100 * 1024 * 1024; // 100 MB
 export const MAX_IMAGE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
 

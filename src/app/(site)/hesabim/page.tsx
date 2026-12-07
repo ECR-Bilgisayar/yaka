@@ -5,11 +5,18 @@ import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { formatLira } from "@/lib/money";
 import { ORDER_STATUS_META, orderStatusBadgeClass } from "@/lib/order-status";
+import { TrackOnMount } from "@/components/analytics";
+import { awaitsCustomerConfirmation } from "@/lib/order-requirements";
 import { ReorderButton } from "./_components/reorder-button";
 
 export const metadata = { title: "Siparişlerim" };
 
-export default async function AccountOrdersPage() {
+export default async function AccountOrdersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ hosgeldin?: string }>;
+}) {
+  const { hosgeldin } = await searchParams;
   const user = await getCurrentUser();
   if (!user) redirect("/giris?devam=/hesabim");
 
@@ -21,6 +28,10 @@ export default async function AccountOrdersPage() {
       orderNumber: true,
       status: true,
       grandTotal: true,
+      termsAcceptedAt: true,
+      billingSnapshot: true,
+      user: { select: { accountType: true } },
+      quote: { select: { id: true } },
       createdAt: true,
       _count: { select: { items: true } },
     },
@@ -29,6 +40,7 @@ export default async function AccountOrdersPage() {
   if (orders.length === 0) {
     return (
       <div className="panel px-6 py-16 text-center">
+        {hosgeldin && <TrackOnMount event={{ name: "sign_up", params: { method: "e-posta" } }} />}
         <p className="text-ink-soft">Henüz siparişiniz yok.</p>
         <Link href="/" className="btn btn-primary mt-5">
           Ürünlere göz at
@@ -62,8 +74,20 @@ export default async function AccountOrdersPage() {
             </div>
           </div>
 
-          {ORDER_STATUS_META[order.status].hint && (
-            <p className="text-ink-soft mt-3 text-sm">{ORDER_STATUS_META[order.status].hint}</p>
+          {awaitsCustomerConfirmation(order) ? (
+            <p className="text-flame-700 mt-3 text-sm">
+              Siparişinizi onaylamanız bekleniyor.{" "}
+              <Link
+                href={`/hesabim/${order.orderNumber}#sozlesme`}
+                className="font-medium underline"
+              >
+                Onayla
+              </Link>
+            </p>
+          ) : (
+            ORDER_STATUS_META[order.status].hint && (
+              <p className="text-ink-soft mt-3 text-sm">{ORDER_STATUS_META[order.status].hint}</p>
+            )
           )}
 
           <div className="border-line-soft mt-4 flex flex-wrap items-center justify-end gap-4 border-t pt-4">

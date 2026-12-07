@@ -10,8 +10,16 @@ import {
   PROOF_STATUS_LABEL,
   orderStatusBadgeClass,
 } from "@/lib/order-status";
+import { PROOF_SENDABLE, SHIPPABLE, isPastDeadline } from "@/lib/order-workflow";
+import { loadSettings, readBoolean, readText } from "@/lib/settings";
+import { hasCorporateBilling } from "@/lib/order-requirements";
 import { StatusControl } from "./_components/status-control";
 import { AdminNoteBox } from "./_components/admin-note-box";
+import { TransferPanel } from "./_components/transfer-panel";
+import { ProofPanel } from "./_components/proof-panel";
+import { ShipmentPanel } from "./_components/shipment-panel";
+import { InvoicePanel } from "./_components/invoice-panel";
+import { trToday } from "@/lib/reports";
 
 type SelectedOption = {
   optionLabel: string;
@@ -31,10 +39,24 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
       proofs: { orderBy: { version: "desc" }, include: { upload: true } },
       shipments: { orderBy: { createdAt: "desc" } },
       transferNote: { orderBy: { createdAt: "desc" } },
+      quote: { select: { id: true, createdAt: true } },
+      invoices: { orderBy: { issuedAt: "asc" }, include: { upload: true } },
     },
   });
 
   if (!order) notFound();
+
+  const settings = await loadSettings(["shipping_carrier", "proof_required"]);
+  const latestProofId = order.proofs[0]?.id;
+  const itemName = new Map(order.items.map((item) => [item.id, item.productName]));
+
+  const shipping = order.shippingSnapshot as {
+    recipient?: string;
+    phone?: string;
+    city?: string;
+    district?: string;
+    line?: string;
+  } | null;
 
   const customerName =
     order.user?.company?.companyName ?? order.user?.name ?? order.contactName ?? "—";
@@ -95,7 +117,9 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
                         <span className="text-ink-muted">Tasarım: </span>
                         <span className="text-ink">{item.designUpload.originalName}</span>
                         {item.designUpload.isValid === false && (
-                          <span className="text-flame-600 ml-2 text-xs">ölçü/çözünürlük uyarısı</span>
+                          <span className="text-flame-600 ml-2 text-xs">
+                            ölçü/çözünürlük uyarısı
+                          </span>
                         )}
                       </p>
                     )}
@@ -130,50 +154,47 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
             </dl>
           </section>
 
-          {order.proofs.length > 0 && (
-            <section className="panel overflow-hidden">
-              <h2 className="border-line border-b px-4 py-3 text-base font-semibold">
-                Baskı öncesi onay
-              </h2>
-              <div className="divide-line-soft divide-y">
-                {order.proofs.map((proof) => (
-                  <div key={proof.id} className="flex items-center justify-between px-4 py-3">
-                    <div>
-                      <p className="text-sm font-medium">
-                        v{proof.version} · {PROOF_STATUS_LABEL[proof.status]}
-                      </p>
-                      <p className="text-ink-muted text-xs">
-                        {proof.sentAt.toLocaleString("tr-TR")}
-                        {proof.customerNote && ` · "${proof.customerNote}"`}
-                      </p>
-                    </div>
-                    <span className="badge">{proof.upload.originalName}</span>
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
+          <ProofPanel
+            orderId={order.id}
+            canSend={PROOF_SENDABLE.includes(order.status)}
+            items={order.items.map((item) => ({ id: item.id, name: item.productName }))}
+            proofs={order.proofs.map((proof) => ({
+              id: proof.id,
+              version: proof.version,
+              statusLabel: PROOF_STATUS_LABEL[proof.status],
+              isSuperseded: proof.status === "SENT" && proof.id !== latestProofId,
+              remindedAt: proof.reminderSentAt
+                ? `${proof.reminderCount}. hatırlatma ${proof.reminderSentAt.toLocaleDateString("tr-TR")}`
+                : null,
+              isOverdue:
+                proof.status === "SENT" &&
+                proof.id === latestProofId &&
+                isPastDeadline(proof.expiresAt),
+              sentAt: proof.sentAt.toLocaleString("tr-TR"),
+              expiresAt: proof.expiresAt?.toLocaleDateString("tr-TR") ?? null,
+              adminNote: proof.adminNote,
+              customerNote: proof.customerNote,
+              fileUrl: proof.upload.url,
+              fileName: proof.upload.originalName,
+              itemName: proof.orderItemId ? (itemName.get(proof.orderItemId) ?? null) : null,
+            }))}
+          />
 
           {order.transferNote.length > 0 && (
-            <section className="panel overflow-hidden">
-              <h2 className="border-line border-b px-4 py-3 text-base font-semibold">
-                Havale bildirimleri
-              </h2>
-              <div className="divide-line-soft divide-y">
-                {order.transferNote.map((notice) => (
-                  <div key={notice.id} className="px-4 py-3 text-sm">
-                    <div className="flex justify-between">
-                      <span className="font-medium">{notice.senderName}</span>
-                      <span className="spec">{formatLira(notice.amount)}</span>
-                    </div>
-                    <p className="text-ink-muted text-xs">
-                      {notice.bankName} · {notice.transferDate.toLocaleDateString("tr-TR")} ·{" "}
-                      {notice.status}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </section>
+            <TransferPanel
+              grandTotal={Number(order.grandTotal)}
+              notices={order.transferNote.map((notice) => ({
+                id: notice.id,
+                senderName: notice.senderName,
+                bankName: notice.bankName,
+                amount: Number(notice.amount),
+                amountLabel: formatLira(notice.amount),
+                transferDate: notice.transferDate.toLocaleDateString("tr-TR"),
+                receiptUrl: notice.receiptUrl,
+                status: notice.status,
+                adminNote: notice.adminNote,
+              }))}
+            />
           )}
 
           <section className="panel overflow-hidden">
@@ -206,7 +227,73 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
         </div>
 
         <aside className="space-y-6">
-          <StatusControl orderId={order.id} currentStatus={order.status} />
+          <StatusControl
+            orderId={order.id}
+            currentStatus={order.status}
+            proofRequired={readBoolean(settings, "proof_required", true)}
+          />
+
+          <ShipmentPanel
+            orderId={order.id}
+            canShip={SHIPPABLE.includes(order.status)}
+            isShipped={order.status === "SHIPPED"}
+            defaultCarrier={readText(settings, "shipping_carrier") ?? ""}
+            shipments={order.shipments.map((shipment) => ({
+              id: shipment.id,
+              carrier: shipment.carrier,
+              trackingNumber: shipment.trackingNumber,
+              trackingUrl: shipment.trackingUrl,
+              shippedAt: shipment.shippedAt?.toLocaleString("tr-TR") ?? null,
+            }))}
+          />
+
+          {order.payments.length > 0 && (
+            <section className="panel px-4 py-4">
+              <h2 className="mb-3 text-base font-semibold">Ödeme kayıtları</h2>
+              <ul className="space-y-2 text-sm">
+                {order.payments.map((payment) => (
+                  <li key={payment.id} className="border-line-soft rounded-[6px] border px-3 py-2">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <span className="font-medium">
+                        {payment.method === "MOKA" ? "Kart" : "Havale/EFT"} ·{" "}
+                        {PAYMENT_STATUS_LABEL[payment.status]}
+                      </span>
+                      <span className="spec">{formatLira(payment.amount)}</span>
+                    </div>
+                    <p className="text-ink-muted spec text-xs">
+                      {(payment.paidAt ?? payment.createdAt).toLocaleString("tr-TR", {
+                        timeZone: "Europe/Istanbul",
+                      })}
+                      {payment.providerTxnId && ` · ${payment.providerTxnId}`}
+                    </p>
+                    {payment.failureReason && (
+                      <p className="text-flame-700 mt-1 text-xs">{payment.failureReason}</p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {order.status !== "DRAFT" && (
+            <InvoicePanel
+              orderId={order.id}
+              today={trToday()}
+              invoices={order.invoices.map((invoice) => ({
+                id: invoice.id,
+                number: invoice.number,
+                issuedAt: invoice.issuedAt.toLocaleDateString("tr-TR", {
+                  timeZone: "Europe/Istanbul",
+                }),
+                note: invoice.note,
+                fileUrl: invoice.upload.url,
+                fileName: invoice.upload.originalName,
+                emailedAt:
+                  invoice.emailedAt?.toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" }) ??
+                  null,
+              }))}
+            />
+          )}
 
           <section className="panel px-4 py-4">
             <h2 className="mb-3 text-base font-semibold">Müşteri</h2>
@@ -223,6 +310,55 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
                 <dt className="text-ink-muted text-xs">Telefon</dt>
                 <dd className="spec">{order.user?.phone ?? order.contactPhone ?? "—"}</dd>
               </div>
+              <div>
+                <dt className="text-ink-muted text-xs">Mesafeli satış sözleşmesi</dt>
+                <dd>
+                  {order.termsAcceptedAt ? (
+                    <span className="text-sage-600">
+                      Onaylandı · {order.termsAcceptedAt.toLocaleString("tr-TR")}
+                      <br />
+                      <a
+                        href={`/yonetim/siparisler/${order.id}/sozlesme`}
+                        target="_blank"
+                        rel="noopener"
+                        className="text-flame-600 underline"
+                      >
+                        Onaylanan sözleşmeyi aç
+                      </a>
+                    </span>
+                  ) : (
+                    <span className="text-amber-line">
+                      Müşteri onayı bekleniyor — havale bildirimi ve baskı onayı kapalı
+                    </span>
+                  )}
+                </dd>
+              </div>
+              {order.quote && order.user?.accountType === "CORPORATE" && (
+                <div>
+                  <dt className="text-ink-muted text-xs">Fatura bilgileri (sipariş)</dt>
+                  <dd>
+                    {hasCorporateBilling(order.billingSnapshot) ? (
+                      <span>
+                        {order.billingSnapshot.companyName}
+                        <br />
+                        <span className="spec">
+                          {order.billingSnapshot.taxOffice} / {order.billingSnapshot.taxNumber}
+                        </span>
+                        {order.billingSnapshot.isEInvoice && " · e-Fatura"}
+                        <br />
+                        <span className="text-ink-soft">
+                          {order.billingSnapshot.line}, {order.billingSnapshot.district}/
+                          {order.billingSnapshot.city}
+                        </span>
+                      </span>
+                    ) : (
+                      <span className="text-amber-line">
+                        Müşteri fatura bilgilerini girmedi — havale bildirimi ve baskı onayı kapalı
+                      </span>
+                    )}
+                  </dd>
+                </div>
+              )}
               {order.user?.company && (
                 <div>
                   <dt className="text-ink-muted text-xs">Vergi</dt>
@@ -233,6 +369,35 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
               )}
             </dl>
           </section>
+
+          <section className="panel px-4 py-4">
+            <h2 className="mb-2 text-base font-semibold">Teslimat adresi</h2>
+            {shipping?.line ? (
+              <p className="text-ink-soft text-sm">
+                {shipping.recipient}
+                <br />
+                {shipping.line}
+                <br />
+                {shipping.district}/{shipping.city}
+                <br />
+                <span className="spec">{shipping.phone}</span>
+              </p>
+            ) : (
+              <p className="text-amber-line text-sm">
+                Adres girilmemiş. Kargodan önce müşteriyle teyit edin.
+              </p>
+            )}
+          </section>
+
+          {order.quote && (
+            <p className="text-ink-muted px-1 text-xs">
+              Bu sipariş{" "}
+              <Link href="/yonetim/teklifler?durum=WON" className="underline">
+                {order.quote.createdAt.toLocaleDateString("tr-TR")} tarihli teklif talebinden
+              </Link>{" "}
+              oluşturuldu.
+            </p>
+          )}
 
           {order.customerNote && (
             <section className="panel px-4 py-4">

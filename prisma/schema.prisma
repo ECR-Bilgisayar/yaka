@@ -41,11 +41,19 @@ model User {
   /// Kademe fiyatın üstüne uygulanan müşteriye özel indirim yüzdesi
   discountRate Decimal? @db.Decimal(5, 2)
 
+  /// Hatırlatma e-postalarından (terk edilen sepet) çıktı — ret hakkı
+  remindersOptOut Boolean @default(false)
+
+  /// Müşteri hesabını kapattı (KVKK). Kişisel veriler silindi/anonimleşti;
+  /// siparişler yasal saklama için duruyor. Bu kullanıcıyla giriş yapılamaz.
+  deletedAt DateTime?
+
   company   CompanyProfile?
   addresses Address[]
   orders    Order[]
   cart      Cart?
   uploads   Upload[]
+  cartReminders CartReminder[]
   accounts  Account[]
   sessions  Session[]
 
@@ -272,6 +280,7 @@ enum UploadKind {
   TEMPLATE // indirilebilir şablon
   SAMPLE // örnek tasarım
   OTHER
+  INVOICE // bizim kestiğimiz fatura (DIA'dan PDF/XML)
 }
 
 model Upload {
@@ -297,6 +306,7 @@ model Upload {
   cartItems  CartItem[]
   orderItems OrderItem[]
   proofs     Proof[]
+  invoices   Invoice[]
 
   createdAt DateTime @default(now())
 
@@ -311,6 +321,10 @@ model Cart {
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   items CartItem[]
+
+  /// Terk edilen sepet hatırlatması en son ne zaman gönderildi. Sepete bundan
+  /// sonra dokunulmadıkça ikinci hatırlatma gitmez.
+  reminderSentAt DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -341,6 +355,32 @@ model CartItem {
   updatedAt DateTime @updatedAt
 
   @@index([cartId])
+}
+
+/// Gönderilen her terk edilen sepet hatırlatması. Raporlardaki "hatırlatma
+/// kaç satış getirdi" sorusunun cevabı: hatırlatmadan sonraki 7 gün içinde
+/// verilen ilk sipariş o hatırlatmaya bağlanır (orderId).
+model CartReminder {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  sentAt    DateTime @default(now())
+  /// E-posta sunucusu kabul etti mi
+  delivered Boolean  @default(false)
+  itemCount Int
+  /// Gönderim anındaki sepet tutarı, KDV dahil (fiyatlanamayan kalemler hariç)
+  cartTotal Decimal? @db.Decimal(12, 2)
+
+  /// Müşteri e-postadaki bağlantıyla, kendi hesabıyla sepetine döndü
+  clickedAt DateTime?
+
+  orderId     String?   @unique
+  order       Order?    @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  convertedAt DateTime?
+
+  @@index([sentAt])
+  @@index([userId, sentAt])
 }
 
 // -------------------------------------------------------------------- sipariş
@@ -406,6 +446,17 @@ model Order {
   customerNote String? @db.Text
   adminNote    String? @db.Text
 
+  /// Mesafeli satış sözleşmesi onayı. Sitedeki siparişte ödeme adımında,
+  /// tekliften açılan siparişte müşterinin sipariş sayfasında verilir;
+  /// onay olmadan havale bildirimi ve baskı onayı yapılamaz.
+  termsAcceptedAt DateTime?
+  /// Onaylanan sözleşmenin sürümü (sözleşme sayfasının son güncellenme anı)
+  termsVersion    String?
+  /// Onaylanan metnin arşiv kopyası (metin + satıcı bilgileri, o anki haliyle).
+  /// Arşivden önce onaylanan siparişlerde boş.
+  termsSnapshotId String?
+  termsSnapshot   TermsSnapshot? @relation(fields: [termsSnapshotId], references: [id], onDelete: Restrict)
+
   /// Söz verilen teslim tarihi — üretim süresi netleşince otomatik hesaplanır
   promisedAt DateTime?
   paidAt     DateTime?
@@ -417,6 +468,12 @@ model Order {
   proofs       Proof[]
   shipments    Shipment[]
   transferNote BankTransferNotice[]
+  /// Teklif talebinden oluşturulduysa
+  quote        QuoteRequest?
+  /// Terk edilen sepet hatırlatmasından sonra verildiyse o hatırlatma
+  cartReminder CartReminder?
+  /// Muhasebe programında (DIA) kesilip yüklenen faturalar
+  invoices     Invoice[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -424,6 +481,7 @@ model Order {
   @@index([userId])
   @@index([status])
   @@index([createdAt])
+  @@index([termsSnapshotId])
 }
 
 model OrderItem {
@@ -499,6 +557,10 @@ model Proof {
   respondedAt DateTime?
   /// Onay gelmezse sürecin bekleyeceği son tarih
   expiresAt   DateTime?
+  /// Son gün geçince gönderilen en son hatırlatmanın zamanı
+  reminderSentAt DateTime?
+  /// Kaç hatırlatma gönderildi (en fazla 2: son gün geçince + 2 gün sonra)
+  reminderCount  Int       @default(0)
 
   @@index([orderId, version])
 }
@@ -596,10 +658,57 @@ model QuoteRequest {
   status    QuoteStatus @default(NEW)
   adminNote String?     @db.Text
 
+  /// Teklif siparişe çevrildiyse o sipariş — aynı teklif iki kez çevrilmesin
+  orderId String? @unique
+  order   Order?  @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([status, createdAt])
+}
+
+/// Siparişin faturası. Faturalar muhasebe programında (DIA) kesilir; PDF'i
+/// buraya yüklenir, müşteri sipariş sayfasından indirir. Bir siparişte birden
+/// fazla olabilir (ör. iade faturası). E-fatura entegrasyonu yok.
+model Invoice {
+  id      String @id @default(cuid())
+  orderId String
+  order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  uploadId String
+  upload   Upload @relation(fields: [uploadId], references: [id])
+
+  /// Fatura numarası (ör. ECR2026000000123)
+  number   String
+  issuedAt DateTime
+  /// Müşteriye görünen kısa açıklama (ör. "İade faturası")
+  note     String?
+
+  /// Müşteriye e-postayla gönderildiyse zamanı
+  emailedAt DateTime?
+  createdById String?
+
+  createdAt DateTime @default(now())
+
+  @@index([orderId])
+}
+
+/// Mesafeli satış sözleşmesinin onaylanan hali. Panelden metin değişse de
+/// her siparişin hangi metni onayladığı kalır. Aynı metin + satıcı bilgisi
+/// tek kayıt (hash), siparişler ona bağlanır. Silinmez, değiştirilmez.
+model TermsSnapshot {
+  id      String @id @default(cuid())
+  /// sha256(başlık + metin + satıcı bilgileri)
+  hash    String @unique
+  title   String
+  content String @db.Text
+  /// Satıcı: { name, taxOffice, taxNumber, address, email, phone }
+  seller  Json
+
+  orders Order[]
+
+  createdAt DateTime @default(now())
 }
 
 /// Ana sayfada indirilebilir şablon ve örnek tasarım dosyaları
@@ -687,4 +796,50 @@ model SitePage {
 
   updatedAt DateTime @updatedAt
   createdAt DateTime @default(now())
+}
+
+/// Arama motoru açılış sayfaları ("yaka ipi fiyatları", "fuar yaka ipi"…).
+/// Kök adreste yayınlanır: /<slug>. Fiyat tablosu, ürünler ve seçenekler
+/// canlı veriden gelir; metin panelden düzenlenir.
+model LandingPage {
+  id   String @id @default(cuid())
+  slug String @unique
+
+  /// <title> ve arama sonucundaki başlık
+  title       String
+  /// Sayfadaki H1
+  heading     String
+  /// Arama sonucundaki açıklama (meta description)
+  description String  @db.Text
+  /// Başlık altındaki giriş paragrafı
+  intro       String  @db.Text
+  /// Gövde: boş satır paragraf, "## " ara başlık, "- " madde
+  body        String  @db.Text @default("")
+
+  /// Öne çıkarılacak ürün tipi; boşsa tüm ürünler
+  productKind    ProductKind?
+  /// Canlı adet kademeli fiyat tablosu gösterilsin mi
+  showPriceTable Boolean      @default(true)
+  /// Sayfaya özel sorular: [{ "question": "...", "answer": "..." }]
+  faqs           Json         @default("[]")
+
+  isActive  Boolean @default(false)
+  sortOrder Int     @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([isActive, sortOrder])
+}
+
+/// İstek sınırlama sayaçları (giriş, kayıt, teklif formu, yükleme…).
+/// Sunucusuz ortamda birden fazla örnek çalıştığı için sayaç bellekte değil
+/// veritabanında. Anahtar: "<işlem>:<IP/e-posta özeti>" — kişisel veri açık
+/// saklanmaz. Eski satırlar günlük görevde silinir.
+model RateLimit {
+  key         String   @id
+  windowStart DateTime
+  count       Int
+
+  @@index([windowStart])
 }

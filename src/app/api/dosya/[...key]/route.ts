@@ -8,10 +8,7 @@ import type { UploadKind } from "@/generated/prisma/enums";
 /** Herkese açık türler — şablon, örnek tasarım ve ürün görselleri */
 const PUBLIC_KINDS: UploadKind[] = ["TEMPLATE", "SAMPLE"];
 
-export async function GET(
-  _request: Request,
-  { params }: { params: Promise<{ key: string[] }> },
-) {
+export async function GET(_request: Request, { params }: { params: Promise<{ key: string[] }> }) {
   const { key: segments } = await params;
   const key = segments.join("/");
 
@@ -21,7 +18,7 @@ export async function GET(
 
   const upload = await prisma.upload.findUnique({
     where: { storageKey: key },
-    select: { kind: true, mimeType: true, originalName: true, uploadedById: true },
+    select: { id: true, kind: true, mimeType: true, originalName: true, uploadedById: true },
   });
 
   if (!upload) {
@@ -34,7 +31,21 @@ export async function GET(
     const isOwner = user && upload.uploadedById === user.id;
     const isAdmin = user?.role === "ADMIN";
 
-    if (!isOwner && !isAdmin) {
+    // Onay görselini ve faturayı yönetici yükler; siparişin sahibi de görebilmeli
+    const isRecipient =
+      !isOwner &&
+      !isAdmin &&
+      user &&
+      ((upload.kind === "PROOF" &&
+        (await prisma.proof.count({
+          where: { uploadId: upload.id, order: { userId: user.id } },
+        })) > 0) ||
+        (upload.kind === "INVOICE" &&
+          (await prisma.invoice.count({
+            where: { uploadId: upload.id, order: { userId: user.id } },
+          })) > 0));
+
+    if (!isOwner && !isAdmin && !isRecipient) {
       return NextResponse.json({ error: "Bu dosyaya erişim yetkiniz yok." }, { status: 403 });
     }
   }
