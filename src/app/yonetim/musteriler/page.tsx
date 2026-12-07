@@ -3,8 +3,25 @@ import { CustomerEditor } from "./_components/customer-editor";
 
 export const metadata = { title: "Müşteriler" };
 
-export default async function CustomersPage() {
+export default async function CustomersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ ara?: string }>;
+}) {
+  const query = (await searchParams).ara?.trim();
+
   const customers = await prisma.user.findMany({
+    where: query
+      ? {
+          OR: [
+            { name: { contains: query, mode: "insensitive" } },
+            { email: { contains: query, mode: "insensitive" } },
+            { phone: { contains: query } },
+            { company: { companyName: { contains: query, mode: "insensitive" } } },
+            { company: { taxNumber: { contains: query } } },
+          ],
+        }
+      : undefined,
     orderBy: { createdAt: "desc" },
     take: 200,
     select: {
@@ -31,9 +48,23 @@ export default async function CustomersPage() {
         </p>
       </header>
 
+      <form className="flex max-w-md gap-2">
+        <input
+          name="ara"
+          defaultValue={query}
+          className="field py-2 text-sm"
+          placeholder="Ad, firma, e-posta, telefon, VKN"
+        />
+        <button type="submit" className="btn btn-ghost px-3 py-2 text-sm">
+          Ara
+        </button>
+      </form>
+
       <section className="panel overflow-hidden">
         {customers.length === 0 ? (
-          <p className="text-ink-muted px-4 py-12 text-center text-sm">Henüz kayıtlı müşteri yok.</p>
+          <p className="text-ink-muted px-4 py-12 text-center text-sm">
+            {query ? "Aramaya uyan müşteri yok." : "Henüz kayıtlı müşteri yok."}
+          </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[720px] text-sm">
@@ -52,7 +83,9 @@ export default async function CustomersPage() {
                 {customers.map((customer) => (
                   <tr key={customer.id} className="border-line-soft border-b last:border-0">
                     <td className="px-4 py-3">
-                      <p className="font-medium">{customer.company?.companyName ?? customer.name}</p>
+                      <p className="font-medium">
+                        {customer.company?.companyName ?? customer.name}
+                      </p>
                       {customer.company && (
                         <p className="text-ink-muted spec text-xs">
                           VKN {customer.company.taxNumber}
