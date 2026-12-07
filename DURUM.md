@@ -170,7 +170,7 @@ AWAITING_PAYMENT → PAYMENT_RECEIVED → PROOF_PENDING → PROOF_SENT
 ## Teknik notlar
 
 - **Doğrulama:** her iş yerel PostgreSQL + sahte SMTP alıcısı + Playwright ile
-  uçtan uca denendi; `pnpm build`, `pnpm typecheck` ve `pnpm lint` temiz.
+  uçtan uca denendi; `pnpm build`, `pnpm typecheck` ve `pnpm lint` hatasız.
 - **Otomatik test yok.** Fiyat motoru (`src/lib/pricing.ts`) ve sepet
   hesaplaması (`src/lib/cart.ts`) için birim testi yazılması öneriliyor.
 - `src/proxy.ts` üretimde güvenli (`__Secure-`) oturum çerezi bekliyor; site
