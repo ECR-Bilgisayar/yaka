@@ -21,7 +21,8 @@ claude/faz1-marka-seo-eposta → claude/faz2-siparis-akisi → claude/faz2b-tekl
 → claude/onay-ikinci-hatirlatma → claude/onay-hatirlatma-ayar
 → claude/ana-sayfa-revizyon → claude/durum-lint
 → claude/mesafeli-satis-onayi → claude/mesafeli-satis-bireysel (geri alındı)
-→ claude/kurumsal-fatura → claude/istek-siniri → claude/hesap-bilgileri   (en güncel)
+→ claude/kurumsal-fatura → claude/istek-siniri → claude/hesap-bilgileri
+→ claude/testler   (en güncel)
 ```
 
 Yeni paket eklendi (`nodemailer`): yayın ortamında `pnpm install`.
@@ -203,8 +204,15 @@ AWAITING_PAYMENT → PAYMENT_RECEIVED → PROOF_PENDING → PROOF_SENT
 
 - **Doğrulama:** her iş yerel PostgreSQL + sahte SMTP alıcısı + Playwright ile
   uçtan uca denendi; `pnpm build`, `pnpm typecheck` ve `pnpm lint` hatasız.
-- **Otomatik test yok.** Fiyat motoru (`src/lib/pricing.ts`) ve sepet
-  hesaplaması (`src/lib/cart.ts`) için birim testi yazılması öneriliyor.
+- **Otomatik testler:** `pnpm test` (Node'un yerleşik test koşucusu, ek paket
+  yok). 40 test: para/KDV hesabı, fiyat kademeleri ve opsiyon/kurulum
+  ücretleri, sipariş durum geçişleri, onay/fatura kuralları, açılış sayfaları,
+  bot tuzağı, görsel boyut okuma. `src/lib/rate-limit.db.test.ts` gerçek
+  veritabanı ister; `DATABASE_URL` yoksa atlanır.
+- **Testlerin bulduğu hata (düzeltildi):** panelden ara bir fiyat kademesi
+  silinirse ya da adet ilk kademenin altında kalırsa `resolveTier` üst sınırı
+  olmayan (en ucuz) kademeye düşüyordu — o adetler en ucuz fiyattan sipariş
+  edilebiliyordu. Artık fiyat çıkmaz, sayfa teklife yönlendirir.
 - `src/proxy.ts` üretimde güvenli (`__Secure-`) oturum çerezi bekliyor; site
   `http://` üzerinden `next start` ile açılırsa giriş yapılmış sayfalar girişe
   döner. HTTPS arkasında (Vercel) sorun yok; yerelde `pnpm dev` kullanın.
