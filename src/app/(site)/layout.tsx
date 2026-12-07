@@ -5,7 +5,9 @@ import { getCurrentUser } from "@/lib/auth";
 import { loadSettings, readText } from "@/lib/settings";
 import { getCartCount } from "@/lib/cart";
 import { Brand, BRAND_NAME, OperatorLogo } from "@/components/brand";
-import { CookieNotice } from "@/components/cookie-notice";
+import { CookieNotice, CookiePreferencesButton } from "@/components/cookie-notice";
+import { Analytics } from "@/components/analytics";
+import { sanitizeIds } from "@/lib/analytics";
 import { OPERATOR_NAME, SITE_NAME, jsonLd, siteUrl } from "@/lib/site";
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
@@ -22,6 +24,8 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       "company_address",
       "contact_email",
       "contact_phone",
+      "ga_measurement_id",
+      "google_ads_id",
     ]),
     prisma.landingPage.findMany({
       where: { isActive: true },
@@ -38,6 +42,11 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
   const contactPhone = readText(settings, "contact_phone");
   const cartCount = user ? await getCartCount(user.id) : 0;
   const cookiePolicy = pages.find((page) => page.slug === "cerez-politikasi");
+  const analyticsIds = sanitizeIds(
+    readText(settings, "ga_measurement_id"),
+    readText(settings, "google_ads_id"),
+  );
+  const analyticsEnabled = Boolean(analyticsIds.ga || analyticsIds.ads);
 
   // Arama motorları için kurum bilgisi — yalnızca panelde girilmiş alanlar
   const organization = {
@@ -172,6 +181,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
                 {legalName ? ` · ${legalName}` : ""}
               </p>
               {address && <p className="mt-1 max-w-xl text-xs">{address}</p>}
+              <CookiePreferencesButton className="mt-1 text-xs underline-offset-2 hover:underline" />
             </div>
             <div className="flex items-center gap-3 text-xs">
               <span>bir {OPERATOR_NAME} kuruluşudur</span>
@@ -181,7 +191,11 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
         </div>
       </footer>
 
-      <CookieNotice policyHref={cookiePolicy ? `/${cookiePolicy.slug}` : null} />
+      <CookieNotice
+        policyHref={cookiePolicy ? `/${cookiePolicy.slug}` : null}
+        analyticsEnabled={analyticsEnabled}
+      />
+      {analyticsEnabled && <Analytics ids={analyticsIds} />}
     </>
   );
 }

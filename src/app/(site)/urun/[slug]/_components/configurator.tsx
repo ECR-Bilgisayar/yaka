@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { addToCart } from "@/app/(site)/sepet/actions";
+import { track } from "@/lib/analytics";
 
 import { calculatePrice, type SelectedOptionInput } from "@/lib/pricing";
 import { formatKurus, toKurus } from "@/lib/money";
@@ -510,8 +511,25 @@ export function Configurator({
                           customerNote: note,
                         });
 
-                        if (result.ok) router.push("/sepet");
-                        else setCartError(result.error);
+                        if (result.ok) {
+                          track({
+                            name: "add_to_cart",
+                            params: {
+                              currency: "TRY",
+                              value: breakdown.lineTotal / 100,
+                              items: [
+                                {
+                                  item_id: product.slug,
+                                  item_name: product.name,
+                                  item_category: product.kind,
+                                  price: breakdown.unitPrice / 100,
+                                  quantity,
+                                },
+                              ],
+                            },
+                          });
+                          router.push("/sepet");
+                        } else setCartError(result.error);
                       });
                     }}
                   >

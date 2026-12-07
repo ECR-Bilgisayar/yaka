@@ -8,6 +8,7 @@ import { loadSettings, taxRate, readNumber } from "@/lib/settings";
 import { formatPrintSize } from "@/lib/measure";
 import { SITE_NAME, jsonLd, siteUrl } from "@/lib/site";
 import { ProductGallery } from "@/components/product-gallery";
+import { TrackOnMount } from "@/components/analytics";
 import { Configurator, type ConfiguratorProduct } from "./_components/configurator";
 
 export async function generateMetadata({
@@ -148,6 +149,18 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   return (
     <div className="shell py-8 lg:py-12">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(productLd) }} />
+      <TrackOnMount
+        event={{
+          name: "view_item",
+          params: {
+            currency: "TRY",
+            ...(visiblePrices.length > 0 ? { value: Math.min(...visiblePrices) } : {}),
+            items: [
+              { item_id: product.slug, item_name: product.name, item_category: product.kind },
+            ],
+          },
+        }}
+      />
       <Link href="/" className="text-ink-muted text-sm hover:underline">
         ← Ürünler
       </Link>

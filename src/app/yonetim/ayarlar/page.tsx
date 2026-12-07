@@ -48,6 +48,11 @@ const GROUPS: Array<{ title: string; hint?: string; keys: string[] }> = [
     hint: "Yeni sipariş ve teklif talepleri bu adrese e-postayla bildirilir. E-posta gönderimi için sunucuda SMTP bilgileri tanımlı olmalı.",
     keys: ["notification_email"],
   },
+  {
+    title: "Analitik",
+    hint: "Kimlik girilince Google etiketi siteye eklenir; yalnızca çerez bandında “Kabul et” diyen ziyaretçilerde çalışır. Ürün görüntüleme, sepete ekleme, ödemeye başlama, sipariş (purchase), teklif talebi ve kayıt olayları gönderilir. Biçimi hatalı kimlik yok sayılır.",
+    keys: ["ga_measurement_id", "google_ads_id"],
+  },
 ];
 
 export default async function SettingsPage() {
@@ -79,8 +84,8 @@ export default async function SettingsPage() {
       <header>
         <h1 className="text-2xl font-bold">Ayarlar</h1>
         <p className="text-ink-muted mt-1 max-w-2xl text-sm">
-          Boş bıraktığınız alanlar sitede gösterilmez. Örneğin üretim süresi girilmediği sürece
-          ürün sayfasında teslim süresi vaadi yer almaz.
+          Boş bıraktığınız alanlar sitede gösterilmez. Örneğin üretim süresi girilmediği sürece ürün
+          sayfasında teslim süresi vaadi yer almaz.
         </p>
       </header>
 

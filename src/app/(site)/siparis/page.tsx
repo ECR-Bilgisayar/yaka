@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getPricedCart } from "@/lib/cart";
 import { formatKurus } from "@/lib/money";
+import { TrackOnMount } from "@/components/analytics";
 import { CheckoutForm, type SavedAddress } from "./_components/checkout-form";
 
 export const metadata = { title: "Siparişi tamamla" };
@@ -49,6 +50,22 @@ export default async function CheckoutPage() {
         <p className="eyebrow">Sipariş</p>
       </div>
       <h1 className="display-lg mt-6">Teslimat ve fatura bilgileri.</h1>
+      <TrackOnMount
+        event={{
+          name: "begin_checkout",
+          params: {
+            currency: "TRY",
+            value: cart.subtotal / 100,
+            items: priceable.map((item) => ({
+              item_id: item.productSlug,
+              item_name: item.productName,
+              item_category: item.productKind,
+              price: item.unitPrice / 100,
+              quantity: item.quantity,
+            })),
+          },
+        }}
+      />
 
       <div className="mt-10 grid gap-6 lg:grid-cols-[1fr_360px] lg:items-start">
         <CheckoutForm

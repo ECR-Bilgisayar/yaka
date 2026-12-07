@@ -1,6 +1,8 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
+
+import { track } from "@/lib/analytics";
 
 import { submitQuote, type QuoteFormState } from "./actions";
 
@@ -8,6 +10,11 @@ const initialState: QuoteFormState = {};
 
 export function QuoteForm() {
   const [state, formAction, pending] = useActionState(submitQuote, initialState);
+
+  useEffect(() => {
+    if (state.success)
+      track({ name: "generate_lead", params: { currency: "TRY", lead_source: "teklif_formu" } });
+  }, [state.success]);
 
   if (state.success) {
     return (
@@ -45,7 +52,14 @@ export function QuoteForm() {
           <label className="field-label" htmlFor="email">
             E-posta
           </label>
-          <input id="email" name="email" type="email" required className="field" autoComplete="email" />
+          <input
+            id="email"
+            name="email"
+            type="email"
+            required
+            className="field"
+            autoComplete="email"
+          />
         </div>
         <div>
           <label className="field-label" htmlFor="phone">

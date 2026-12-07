@@ -144,7 +144,8 @@ export async function registerAction(_prev: FormState, formData: FormData): Prom
     await signIn("credentials", {
       email,
       password: data.password,
-      redirectTo: "/hesabim",
+      // ?hosgeldin=1 kayıt olayını analitiğe bildirmek için
+      redirectTo: "/hesabim?hosgeldin=1",
     });
     return {};
   } catch (error) {

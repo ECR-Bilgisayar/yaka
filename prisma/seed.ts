@@ -239,6 +239,8 @@ async function seedSettings() {
       value: null,
       label: "Yeni sipariş ve teklif bildirimlerinin gideceği e-posta (virgülle birden fazla)",
     },
+    { key: "ga_measurement_id", value: null, label: "Google Analytics 4 ölçüm kimliği (G-…)" },
+    { key: "google_ads_id", value: null, label: "Google Ads etiket kimliği (AW-…, isteğe bağlı)" },
   ];
 
   for (const setting of settings) {

@@ -6,8 +6,14 @@ import { prisma } from "@/lib/prisma";
 import { formatLira } from "@/lib/money";
 import { ORDER_STATUS_META } from "@/lib/order-status";
 import { formatIban } from "@/lib/bank";
+import { TrackOnMount } from "@/components/analytics";
 
 export const metadata = { title: "Siparişiniz alındı" };
+
+/** Sipariş son bir saat içinde mi verildi */
+function isFresh(createdAt: Date) {
+  return Date.now() - createdAt.getTime() < 60 * 60 * 1000;
+}
 
 export default async function OrderPlacedPage({
   params,
@@ -21,7 +27,7 @@ export default async function OrderPlacedPage({
 
   const order = await prisma.order.findUnique({
     where: { orderNumber },
-    include: { items: true },
+    include: { items: { include: { product: { select: { slug: true, kind: true } } } } },
   });
 
   if (!order) notFound();
@@ -40,6 +46,29 @@ export default async function OrderPlacedPage({
     <div className="shell max-w-3xl py-16">
       <p className="eyebrow">Sipariş alındı</p>
       <h1 className="display-lg mt-5">Teşekkürler, siparişiniz bize ulaştı.</h1>
+      {/* Satın alma olayı — GA aynı transaction_id'yi tekrar saymaz; yine de
+          sayfa günler sonra yeniden açılırsa gönderilmesin */}
+      {order.userId === user.id && isFresh(order.createdAt) && (
+        <TrackOnMount
+          event={{
+            name: "purchase",
+            params: {
+              transaction_id: order.orderNumber,
+              currency: "TRY",
+              value: Number(order.subtotal),
+              tax: Number(order.taxAmount),
+              shipping: Number(order.shippingCost),
+              items: order.items.map((item) => ({
+                item_id: item.product.slug,
+                item_name: item.productName,
+                item_category: item.product.kind,
+                price: Number(item.unitPrice),
+                quantity: item.quantity,
+              })),
+            },
+          }}
+        />
+      )}
 
       <p className="lede mt-5">
         Sipariş numaranız <span className="spec text-ink font-semibold">{order.orderNumber}</span>.

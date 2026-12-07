@@ -5,11 +5,17 @@ import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { formatLira } from "@/lib/money";
 import { ORDER_STATUS_META, orderStatusBadgeClass } from "@/lib/order-status";
+import { TrackOnMount } from "@/components/analytics";
 import { ReorderButton } from "./_components/reorder-button";
 
 export const metadata = { title: "Siparişlerim" };
 
-export default async function AccountOrdersPage() {
+export default async function AccountOrdersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ hosgeldin?: string }>;
+}) {
+  const { hosgeldin } = await searchParams;
   const user = await getCurrentUser();
   if (!user) redirect("/giris?devam=/hesabim");
 
@@ -29,6 +35,7 @@ export default async function AccountOrdersPage() {
   if (orders.length === 0) {
     return (
       <div className="panel px-6 py-16 text-center">
+        {hosgeldin && <TrackOnMount event={{ name: "sign_up", params: { method: "e-posta" } }} />}
         <p className="text-ink-soft">Henüz siparişiniz yok.</p>
         <Link href="/" className="btn btn-primary mt-5">
           Ürünlere göz at
