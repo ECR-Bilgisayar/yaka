@@ -20,6 +20,7 @@ const NUMERIC_KEYS = new Set([
   "production_days",
   "express_production_days",
   "proof_expiry_days",
+  "proof_second_reminder_days",
   "included_revisions",
   "shipping_flat_fee",
   "free_shipping_threshold",

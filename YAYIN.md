@@ -110,8 +110,9 @@ Görev iki iş yapar:
 
 - **Baskı onayı hatırlatması:** onay görselinin son günü (Ayarlar › Onay
   bekleme süresi) geçmiş ve müşteri yanıt vermemişse müşteriye hatırlatma
-  gider; 2 gün sonra hâlâ yanıt yoksa ikinci ve son hatırlatma. Yöneticiye o
-  günün listesi gider. Her zaman açık.
+  gider; hâlâ yanıt yoksa ikinci ve son hatırlatma (varsayılan 2 gün sonra;
+  Ayarlar › Üretim & onay'dan değişir, 0 = gönderme). Yöneticiye o günün
+  listesi gider. Her zaman açık.
 - **Terk edilen sepet hatırlatması:** panelden açılana kadar (Ayarlar › Sepet
   hatırlatma) hiçbir şey göndermez.
 

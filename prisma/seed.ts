@@ -225,6 +225,11 @@ async function seedSettings() {
     { key: "moka_installments", value: null, label: "Azami taksit sayısı" },
     { key: "proof_required", value: true, label: "Baskı öncesi dijital onay zorunlu" },
     { key: "proof_expiry_days", value: 7, label: "Onay bekleme süresi (gün)" },
+    {
+      key: "proof_second_reminder_days",
+      value: 2,
+      label: "İkinci onay hatırlatması, ilkinden kaç gün sonra (0 = gönderme)",
+    },
     { key: "included_revisions", value: 2, label: "Tasarım hizmetinde dahil revizyon" },
     { key: "quote_threshold_quantity", value: null, label: "Bu adedin üstünde teklif formuna yönlendir" },
     { key: "whatsapp_number", value: null, label: "WhatsApp destek numarası" },

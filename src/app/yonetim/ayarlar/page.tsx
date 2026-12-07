@@ -12,12 +12,13 @@ const GROUPS: Array<{ title: string; hint?: string; keys: string[] }> = [
   },
   {
     title: "Üretim & onay",
-    hint: "Süreler netleşmeden site teslim tarihi vaat etmez. Onay bekleme süresi dolan siparişlerde müşteriye hatırlatma e-postası (son gün geçince ve 2 gün sonra bir kez daha), yöneticiye liste gider (günlük görev; sunucuda CRON_SECRET tanımlı olmalı).",
+    hint: "Süreler netleşmeden site teslim tarihi vaat etmez. Onay bekleme süresi dolan siparişlerde müşteriye hatırlatma e-postası (son gün geçince; ikinci hatırlatma aşağıda yazan gün kadar sonra, 0 yazarsanız gitmez), yöneticiye liste gider (günlük görev; sunucuda CRON_SECRET tanımlı olmalı).",
     keys: [
       "production_days",
       "express_production_days",
       "proof_required",
       "proof_expiry_days",
+      "proof_second_reminder_days",
       "included_revisions",
     ],
   },
