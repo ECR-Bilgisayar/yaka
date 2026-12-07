@@ -27,6 +27,8 @@ export const RATE_RULES = {
   forgotPassword: { limit: 5, windowSeconds: 15 * 60 },
   resetPassword: { limit: 10, windowSeconds: 15 * 60 },
   quote: { limit: 5, windowSeconds: 60 * 60 },
+  /** Hesap bilgilerinden şifre değiştirme — kullanıcı başına */
+  changePassword: { limit: 10, windowSeconds: 15 * 60 },
   /** Dosya yükleme — kullanıcı başına */
   upload: { limit: 60, windowSeconds: 60 * 60 },
 } satisfies Record<string, RateRule>;

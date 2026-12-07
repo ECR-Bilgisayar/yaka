@@ -21,7 +21,7 @@ claude/faz1-marka-seo-eposta → claude/faz2-siparis-akisi → claude/faz2b-tekl
 → claude/onay-ikinci-hatirlatma → claude/onay-hatirlatma-ayar
 → claude/ana-sayfa-revizyon → claude/durum-lint
 → claude/mesafeli-satis-onayi → claude/mesafeli-satis-bireysel (geri alındı)
-→ claude/kurumsal-fatura → claude/istek-siniri   (en güncel)
+→ claude/kurumsal-fatura → claude/istek-siniri → claude/hesap-bilgileri   (en güncel)
 ```
 
 Yeni paket eklendi (`nodemailer`): yayın ortamında `pnpm install`.
@@ -91,6 +91,10 @@ tasarım dosyaları doğrudan depoya yükleniyor. Ayrıntı: YAYIN.md.
 
 ### Hesap ve e-posta
 - Kayıt, giriş, **şifremi unuttum** (60 dk tek kullanımlık bağlantı)
+- **Hesabım › Hesap bilgileri:** ad, telefon, hesap tipi (bireysel ↔ kurumsal),
+  firma ünvanı / vergi dairesi / vergi-TC no / e-Fatura; şifre değiştirme
+  (mevcut şifreyle, deneme sınırlı, değişince bildirim e-postası). Firma
+  bilgileri yeni siparişlerde kullanılır; geçmiş siparişlerin fatura bilgisi değişmez
 - SMTP ile e-postalar: hoş geldin, sipariş alındı (müşteri + yönetici), durum
   değişikliği, havale bildirimi/red, baskı onay görseli, onay/revizyon (yöneticiye),
   kargo (takip bilgisiyle), teklif talebi (iki tarafa), teklif e-postası
