@@ -424,6 +424,8 @@ model Order {
   proofs       Proof[]
   shipments    Shipment[]
   transferNote BankTransferNotice[]
+  /// Teklif talebinden oluşturulduysa
+  quote        QuoteRequest?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -602,6 +604,10 @@ model QuoteRequest {
 
   status    QuoteStatus @default(NEW)
   adminNote String?     @db.Text
+
+  /// Teklif siparişe çevrildiyse o sipariş — aynı teklif iki kez çevrilmesin
+  orderId String? @unique
+  order   Order?  @relation(fields: [orderId], references: [id], onDelete: SetNull)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

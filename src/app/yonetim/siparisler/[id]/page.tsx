@@ -36,6 +36,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
       proofs: { orderBy: { version: "desc" }, include: { upload: true } },
       shipments: { orderBy: { createdAt: "desc" } },
       transferNote: { orderBy: { createdAt: "desc" } },
+      quote: { select: { id: true, createdAt: true } },
     },
   });
 
@@ -44,6 +45,14 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   const settings = await loadSettings(["shipping_carrier"]);
   const latestProofId = order.proofs[0]?.id;
   const itemName = new Map(order.items.map((item) => [item.id, item.productName]));
+
+  const shipping = order.shippingSnapshot as {
+    recipient?: string;
+    phone?: string;
+    city?: string;
+    district?: string;
+    line?: string;
+  } | null;
 
   const customerName =
     order.user?.company?.companyName ?? order.user?.name ?? order.contactName ?? "—";
@@ -252,6 +261,35 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
               )}
             </dl>
           </section>
+
+          <section className="panel px-4 py-4">
+            <h2 className="mb-2 text-base font-semibold">Teslimat adresi</h2>
+            {shipping?.line ? (
+              <p className="text-ink-soft text-sm">
+                {shipping.recipient}
+                <br />
+                {shipping.line}
+                <br />
+                {shipping.district}/{shipping.city}
+                <br />
+                <span className="spec">{shipping.phone}</span>
+              </p>
+            ) : (
+              <p className="text-amber-line text-sm">
+                Adres girilmemiş. Kargodan önce müşteriyle teyit edin.
+              </p>
+            )}
+          </section>
+
+          {order.quote && (
+            <p className="text-ink-muted px-1 text-xs">
+              Bu sipariş{" "}
+              <Link href="/yonetim/teklifler?durum=WON" className="underline">
+                {order.quote.createdAt.toLocaleDateString("tr-TR")} tarihli teklif talebinden
+              </Link>{" "}
+              oluşturuldu.
+            </p>
+          )}
 
           {order.customerNote && (
             <section className="panel px-4 py-4">

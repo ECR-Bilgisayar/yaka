@@ -30,12 +30,34 @@ export async function createPasswordResetToken(email: string): Promise<string | 
   const recent = await prisma.verificationToken.findFirst({
     where: {
       identifier,
-      expires: { gt: new Date(now + (TTL_MINUTES - RESEND_COOLDOWN_MINUTES) * 60_000) },
+      // Son birkaç dakikada üretilmiş normal jeton; 7 günlük davet jetonu
+      // "şifremi unuttum"u engellemesin diye üst sınır da var
+      expires: {
+        gt: new Date(now + (TTL_MINUTES - RESEND_COOLDOWN_MINUTES) * 60_000),
+        lte: new Date(now + TTL_MINUTES * 60_000),
+      },
     },
     select: { token: true },
   });
   if (recent) return null;
 
+  return issueToken(identifier, TTL_MINUTES);
+}
+
+/** Davet bağlantısının geçerlilik süresi — yönetici hesap açınca */
+export const INVITE_TTL_DAYS = 7;
+
+/**
+ * Yönetici tarafından açılan hesaba "şifreni belirle" bağlantısı. Aynı jeton
+ * tablosu ve /sifre-yenile sayfası kullanılır; yalnızca süre uzun ve bekleme
+ * süresi yok (yönetici bilinçli olarak gönderiyor).
+ */
+export async function createInviteToken(email: string): Promise<string> {
+  return issueToken(identifierFor(email), INVITE_TTL_DAYS * 24 * 60);
+}
+
+async function issueToken(identifier: string, ttlMinutes: number): Promise<string> {
+  const now = Date.now();
   const token = randomBytes(32).toString("base64url");
 
   await prisma.$transaction([
@@ -44,7 +66,7 @@ export async function createPasswordResetToken(email: string): Promise<string | 
       data: {
         identifier,
         token: digest(token),
-        expires: new Date(now + TTL_MINUTES * 60_000),
+        expires: new Date(now + ttlMinutes * 60_000),
       },
     }),
   ]);

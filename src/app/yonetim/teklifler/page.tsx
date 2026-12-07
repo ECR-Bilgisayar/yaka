@@ -47,6 +47,7 @@ export default async function QuotesPage({
       },
       orderBy: [{ status: "asc" }, { createdAt: "desc" }],
       take: 200,
+      include: { order: { select: { id: true, orderNumber: true } } },
     }),
     prisma.quoteRequest.groupBy({ by: ["status"], _count: { _all: true } }),
   ]);
@@ -129,6 +130,7 @@ export default async function QuotesPage({
                   adminNote: quote.adminNote,
                   createdAt: quote.createdAt.toLocaleString("tr-TR"),
                   customer: customer ? { orders: customer._count.orders } : null,
+                  order: quote.order,
                 }}
               />
             );

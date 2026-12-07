@@ -20,6 +20,8 @@ export type QuoteRow = {
   createdAt: string;
   /** Aynı e-postayla kayıtlı müşteri varsa */
   customer: { orders: number } | null;
+  /** Siparişe çevrildiyse */
+  order: { id: string; orderNumber: string } | null;
 };
 
 const STATUS_TONE: Record<QuoteStatus, string> = {
@@ -181,6 +183,21 @@ export function QuoteCard({ quote }: { quote: QuoteRow }) {
           >
             {offerOpen ? "Teklifi kapat" : "Teklif e-postası yaz"}
           </button>
+          {quote.order ? (
+            <Link
+              href={`/yonetim/siparisler/${quote.order.id}`}
+              className="btn border-sage-500/25 bg-sage-50 text-sage-600 border px-3 py-2 text-sm"
+            >
+              Sipariş {quote.order.orderNumber} →
+            </Link>
+          ) : (
+            <Link
+              href={`/yonetim/teklifler/${quote.id}/siparis`}
+              className="btn btn-primary px-3 py-2 text-sm"
+            >
+              Siparişe çevir
+            </Link>
+          )}
         </div>
 
         {offerOpen && (

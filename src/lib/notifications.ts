@@ -15,7 +15,18 @@ import type { OrderStatus } from "@/generated/prisma/enums";
 /** Müşteriye e-posta atılmayan durumlar — taslak iç kullanım */
 const SILENT_STATUSES: OrderStatus[] = ["DRAFT"];
 
-export async function notifyOrderPlaced(orderId: string) {
+/**
+ * Sipariş e-postaları.
+ *
+ * `fromQuote`: sipariş yönetici tarafından teklif talebinden oluşturuldu.
+ * Giriş metni buna göre değişir, yöneticiye "yeni sipariş" gitmez (zaten
+ * kendisi oluşturdu). `inviteHref` varsa müşterinin hesabı yeni açılmıştır;
+ * buton "şifreni belirle" sayfasına gider.
+ */
+export async function notifyOrderPlaced(
+  orderId: string,
+  options: { fromQuote?: boolean; inviteHref?: string | null } = {},
+) {
   const order = await prisma.order.findUnique({
     where: { id: orderId },
     include: {
@@ -41,8 +52,15 @@ export async function notifyOrderPlaced(orderId: string) {
   if (customerEmail) {
     const paragraphs = [
       `Merhaba ${customerName},`,
-      `${order.orderNumber} numaralı siparişinizi aldık. Teşekkür ederiz.`,
+      options.fromQuote
+        ? `Görüştüğümüz teklif doğrultusunda ${order.orderNumber} numaralı siparişinizi oluşturduk. Kalemler ve tutar aşağıda.`
+        : `${order.orderNumber} numaralı siparişinizi aldık. Teşekkür ederiz.`,
     ];
+    if (options.inviteHref) {
+      paragraphs.push(
+        `Siparişinizi takip edebilmeniz, ödemenizi bildirebilmeniz ve baskı onayı verebilmeniz için ${customerEmail} adresiyle bir hesap açtık. Aşağıdaki butondan şifrenizi belirleyip giriş yapabilirsiniz (bağlantı 7 gün geçerli).`,
+      );
+    }
 
     if (order.paymentMethod === "BANK_TRANSFER") {
       const accounts = await prisma.bankAccount.findMany({
@@ -68,12 +86,18 @@ export async function notifyOrderPlaced(orderId: string) {
 
     await sendMail({
       to: customerEmail,
-      subject: `Siparişiniz alındı — ${order.orderNumber}`,
+      subject: options.fromQuote
+        ? `Siparişiniz oluşturuldu — ${order.orderNumber}`
+        : `Siparişiniz alındı — ${order.orderNumber}`,
       paragraphs,
       rows: totalRows,
-      action: { label: "Siparişi görüntüle", href: `/hesabim/${order.orderNumber}` },
+      action: options.inviteHref
+        ? { label: "Şifremi belirle", href: options.inviteHref }
+        : { label: "Siparişi görüntüle", href: `/hesabim/${order.orderNumber}` },
     });
   }
+
+  if (options.fromQuote) return;
 
   await sendAdminMail({
     subject: `Yeni sipariş — ${order.orderNumber}`,
