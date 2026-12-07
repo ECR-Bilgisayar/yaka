@@ -95,7 +95,7 @@ function useRibbonGeometry(curve: THREE.CatmullRomCurve3, width: number) {
 }
 
 /**
- * Marka dokularını kurar ve public/logo.png yüklenirse yeniden çizer.
+ * Marka dokularını kurar ve public/site-logo.png yüklenirse yeniden çizer.
  * Logo yoksa dokular yazıyla çizili kalır; model yine eksiksiz görünür.
  */
 function useBrandTextures() {
@@ -110,7 +110,7 @@ function useBrandTextures() {
     };
     // Logo henüz eklenmemişse sessizce yazılı sürümde kalıyoruz
     image.onerror = () => {};
-    image.src = "/logo.png";
+    image.src = "/site-logo.png";
 
     return () => {
       image.onload = null;

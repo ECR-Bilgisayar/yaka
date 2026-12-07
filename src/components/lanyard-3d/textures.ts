@@ -3,12 +3,12 @@ import * as THREE from "three";
 /**
  * 3B modeldeki baskılar canvas'ta üretiliyor.
  *
- * public/logo.png varsa logo kullanılır; yoksa aynı yerlere yazı çizilir ve
+ * public/site-logo.png (sitenin logosu) varsa logo kullanılır; yoksa aynı yerlere yazı çizilir ve
  * model yine düzgün görünür. Logo sonradan eklendiğinde dosya yüklenir
  * yüklenmez doku yeniden çizilip güncelleniyor.
  */
 
-export const BRAND_TEXT = "ECR ETKİNLİK BİLGİSAYAR";
+export const BRAND_TEXT = "YAKA İPİ";
 
 const INK = "#1a2e35";
 const PAPER = "#f7f5f1";
@@ -93,8 +93,8 @@ export function drawStrap(ctx: CanvasRenderingContext2D, logo: HTMLImageElement 
   } else {
     ctx.fillStyle = PAPER;
     ctx.font = "700 58px ui-sans-serif, system-ui, sans-serif";
-    ctx.fillText("ECR", cursor, STRAP_H / 2);
-    cursor += 150;
+    ctx.fillText("Yİ", cursor, STRAP_H / 2);
+    cursor += 110;
   }
 
   ctx.fillStyle = PAPER;
@@ -129,10 +129,10 @@ export function drawCard(ctx: CanvasRenderingContext2D, logo: HTMLImageElement |
     drawContain(ctx, logo, 36, 62, CARD_W - 72, 96);
   } else {
     ctx.fillStyle = INK;
-    ctx.font = "700 44px ui-sans-serif, system-ui, sans-serif";
+    ctx.font = "700 40px ui-sans-serif, system-ui, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("ECR", CARD_W / 2, 107);
+    ctx.fillText("Yaka İpi", CARD_W / 2, 107);
     ctx.textAlign = "left";
   }
 

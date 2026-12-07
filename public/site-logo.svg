@@ -1,0 +1,30 @@
+<svg width="640" height="160" viewBox="0 0 640 160" xmlns="http://www.w3.org/2000/svg">
+  <!-- back card, slightly rotated, peeking behind -->
+  <rect x="78" y="52" width="62" height="58" rx="13" fill="#D8D2C7" transform="rotate(-9 109 81)"/>
+
+  <!-- lanyard ribbon -->
+  <path d="M46,70 C46,32 62,18 82,16 C102,18 118,32 118,70"
+        fill="none" stroke="#E8542F" stroke-width="13" stroke-linecap="round"/>
+
+  <!-- swivel clip bridging ribbon to card -->
+  <rect x="78.5" y="55" width="7" height="15" rx="3.5" fill="#AAB3B8"/>
+
+  <!-- front card -->
+  <rect x="20" y="64" width="84" height="78" rx="17" fill="#1A2E35"/>
+
+  <!-- punch hole -->
+  <circle cx="82" cy="80" r="6.2" fill="#F7F5F1"/>
+
+  <!-- name line -->
+  <rect x="34" y="98" width="52" height="7" rx="3.5" fill="#F7F5F1" opacity="0.85"/>
+
+  <!-- accent footer bar -->
+  <rect x="34" y="120" width="56" height="8" rx="4" fill="#E8542F"/>
+
+  <!-- wordmark -->
+  <text x="168" y="96" font-family="Poppins, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="66" letter-spacing="-0.5" fill="#1A2E35">Yaka İpi</text>
+
+  <!-- rule + tagline -->
+  <line x1="169" y1="115" x2="195" y2="115" stroke="#E8542F" stroke-width="2.5"/>
+  <text x="204" y="120" font-family="Poppins, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="15" letter-spacing="3" fill="#E8542F">KURUMSAL BASKI ATÖLYESİ</text>
+</svg>

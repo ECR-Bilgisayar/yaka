@@ -115,7 +115,14 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
                     {item.designUpload && (
                       <p className="mt-2 text-sm">
                         <span className="text-ink-muted">Tasarım: </span>
-                        <span className="text-ink">{item.designUpload.originalName}</span>
+                        <a
+                          href={item.designUpload.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-flame-600 font-medium hover:underline"
+                        >
+                          {item.designUpload.originalName} ↗
+                        </a>
                         {item.designUpload.isValid === false && (
                           <span className="text-flame-600 ml-2 text-xs">
                             ölçü/çözünürlük uyarısı

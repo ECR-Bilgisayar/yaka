@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 
-import { mokaCheckKey, mokaProvider } from "./moka";
+import { mokaCheckKey, mokaHashOutcome, mokaProvider } from "./moka";
 import { testCallbackFields, testProvider } from "./test-provider";
 
 test("Moka CheckKey: sha256(DealerCode + MK + Username + PD + Password), küçük harf hex", () => {
@@ -11,14 +11,26 @@ test("Moka CheckKey: sha256(DealerCode + MK + Username + PD + Password), küçü
   assert.match(key, /^[0-9a-f]{64}$/);
 });
 
-test("Moka: entegrasyon tamamlanana kadar bilgiler girilse de kapalı", () => {
+test("Moka: bilgiler girilmeden kapalı, girilince hazır", () => {
   const saved = { ...process.env };
-  Object.assign(process.env, { MOKA_DEALER_CODE: "1", MOKA_USERNAME: "u", MOKA_PASSWORD: "p" });
   try {
+    delete process.env.MOKA_DEALER_CODE;
     assert.equal(mokaProvider.isReady(), false);
+    Object.assign(process.env, { MOKA_DEALER_CODE: "1", MOKA_USERNAME: "u", MOKA_PASSWORD: "p" });
+    assert.equal(mokaProvider.isReady(), true);
   } finally {
     process.env = saved;
   }
+});
+
+test("Moka dönüşü: SHA256(CodeForHash büyük harf + T/F), başka değer reddedilir", () => {
+  const code = "abc-123";
+  const hash = (suffix: string) => createHash("sha256").update(`ABC-123${suffix}`).digest("hex");
+  assert.equal(mokaHashOutcome(code, hash("T")), "paid");
+  assert.equal(mokaHashOutcome(code, hash("T").toUpperCase()), "paid");
+  assert.equal(mokaHashOutcome(code, hash("F")), "failed");
+  assert.equal(mokaHashOutcome(code, hash("X")), "invalid");
+  assert.equal(mokaHashOutcome("baska", hash("T")), "invalid");
 });
 
 test("test sağlayıcı: imzalı dönüş kabul, değiştirilmiş dönüş reddedilir", async () => {

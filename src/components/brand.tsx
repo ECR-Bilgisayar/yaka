@@ -14,12 +14,12 @@ import { SITE_NAME } from "@/lib/site";
  *
  * public/logo.png ECR Etkinlik Bilgisayar logosu — sitenin markası değil,
  * işletmeci şirketin logosu. Footer'da "bir ECR Etkinlik Bilgisayar
- * kuruluşudur" satırında ve 3B örnek baskıda kullanılıyor.
+ * kuruluşudur" satırında kullanılıyor. 3B modeldeki baskı site logosunu kullanır.
  */
 
 export const BRAND_NAME = SITE_NAME;
 
-/** Sitenin logosu eklendiğinde oranı buraya yazılmalı (genişlik / yükseklik) */
+/** Site logosunun oranı — 2560 × 640 (genişlik / yükseklik) */
 const SITE_LOGO_RATIO = 4;
 /** ECR logosunun kendi oranı — 6000 × 1601 */
 const OPERATOR_LOGO_RATIO = 6000 / 1601;

@@ -5,6 +5,8 @@ import { formatPrintSize } from "@/lib/measure";
 import { formatLira } from "@/lib/money";
 import { loadSettings, readBoolean, readNumber, taxRate } from "@/lib/settings";
 import { Lanyard3D } from "@/components/lanyard-3d";
+import { EntryStory } from "@/components/entry-story";
+import { OpeningStory } from "@/components/opening-story";
 import { jsonLd } from "@/lib/site";
 import { PriceTable } from "@/components/price-table";
 import { ProductSketch } from "@/components/illustrations";
@@ -102,6 +104,9 @@ export default async function HomePage() {
 
   return (
     <>
+      {/* ---------------------------------------------------------- açılış */}
+      <OpeningStory firstProductSlug={lanyards[0]?.slug ?? null} />
+
       {/* ------------------------------------------------------------- hero */}
       <section className="relative overflow-hidden">
         <div className="shell grid items-center gap-10 py-14 lg:grid-cols-[1.05fr_0.95fr] lg:py-20">
@@ -245,46 +250,7 @@ export default async function HomePage() {
       </section>
 
       {/* --------------------------------------------------- nasıl çalışır */}
-      <section className="border-line border-y">
-        <div className="shell py-20 lg:py-28">
-          <div className="rule">
-            <p className="eyebrow">Süreç</p>
-          </div>
-
-          <h2 className="display-lg mt-6 max-w-2xl">
-            Dört adım, <span className="accent-word">sürprizsiz</span> teslim.
-          </h2>
-
-          <ol className="mt-12 grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              {
-                title: "Tasarla",
-                body: "Şablonu indirin, tasarımınızı hazırlayıp yükleyin. Ölçü ve çözünürlüğü anında kontrol ediyoruz.",
-              },
-              {
-                title: "Onayla",
-                body: "Baskı öncesi dijital onay görselini gönderiyoruz. Onayınız olmadan makineye girmiyor.",
-              },
-              {
-                title: "Üretelim",
-                body: productionDays
-                  ? `Onayınızdan sonra ${productionDays} iş gününde üretiyoruz.`
-                  : "Onayınızdan sonra üretime alıyoruz.",
-              },
-              {
-                title: "Teslim al",
-                body: "Kargoyla adresinize gönderiyoruz, takip numarasını panelinizden görüyorsunuz.",
-              },
-            ].map((step, index) => (
-              <li key={step.title} className="border-line border-t pt-5">
-                <span className="spec text-flame-500 text-sm">0{index + 1}</span>
-                <h3 className="mt-3 text-2xl">{step.title}</h3>
-                <p className="text-ink-soft mt-2 text-sm leading-relaxed">{step.body}</p>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
+      <EntryStory productionDays={productionDays} />
 
       {/* --------------------------------------------------------- fiyatlar */}
       {hasPrices && (

@@ -31,6 +31,11 @@ Yeni paket eklendi (`nodemailer`): yayın ortamında `pnpm install`.
 
 ### 2. Veritabanı — `sql/` klasörü, bu sırayla
 
+> **7 Aralık 2026: hepsi üretim veritabanına (Neon) uygulandı.** Tablo
+> değişiklikleri zaten migration'larla gelmişti; ayar satırları, 5 taslak açılış
+> sayfası ve "Üretim süresi" seçeneği eklendi. Yeni kurulumda gerekirse aynı
+> sırayla tekrar çalıştırılabilir (Neon › SQL Editor ya da `psql`).
+
 | Dosya | Ne yapar |
 |---|---|
 | `2026-12-07_faz1.sql` | İletişim / bildirim ayarları, çerez politikası sayfası taslağı |
@@ -62,11 +67,12 @@ Yeni paket eklendi (`nodemailer`): yayın ortamında `pnpm install`.
 | Değişken | Not |
 |---|---|
 | `NEXT_PUBLIC_SITE_URL` | `https://logoluyakaipi.com` — sitemap, e-posta bağlantıları |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` | Boşsa e-posta gitmez, sadece loglanır |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` | Boşsa `SENDGRID_API_KEY` ile SendGrid SMTP'si kullanılır; ikisi de boşsa e-posta gitmez, sadece loglanır |
+| `SENDGRID_API_KEY`, `SENDGRID_FROM_EMAIL`, `SENDGRID_FROM_NAME` | Vercel'de zaten tanımlı; `MAIL_FROM` boşsa gönderen buradan kurulur |
 | `MAIL_FROM` | Alan adında SPF/DKIM kaydı olan adres |
 | `MAIL_ADMIN_TO` | İsteğe bağlı; panelde bildirim adresi boşsa |
-| `PAYMENT_PROVIDER` | Boş bırakın (kartla ödeme kapalı). Moka tamamlanınca `moka`; aşağıya bakın |
-| `MOKA_DEALER_CODE`, `MOKA_USERNAME`, `MOKA_PASSWORD`, `MOKA_TEST_MODE` | Moka bilgileri — entegrasyon tamamlanınca |
+| `PAYMENT_PROVIDER` | Tanımlamayın (varsayılan `moka`). `""` kartla ödemeyi tamamen kapatır |
+| `MOKA_DEALER_CODE`, `MOKA_USERNAME`, `MOKA_PASSWORD` | Moka Ortak Ödeme Sayfası bilgileri; girilip panelde "Kredi kartı (Moka)" açılınca kartla ödeme görünür. Canlı ödemeyle henüz denenmedi |
 | `CRON_SECRET` | Günlük görev (`/api/cron/gunluk`) için; boşsa görev çalışmaz |
 | `S3_PUBLIC_BASE_URL` | **Boş bırakın** (bucket private; doluysa ürün görselleri açılmaz) |
 

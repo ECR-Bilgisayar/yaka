@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
 import { Brand } from "@/components/brand";
 import { AdminNav } from "./_components/admin-nav";
+import { logoutAction } from "@/app/(auth)/actions";
 
 export const metadata = {
   title: "Yönetim",
@@ -23,6 +24,14 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         <div className="border-paper/10 mt-auto hidden border-t px-5 py-4 lg:block">
           <p className="text-paper/80 truncate text-sm">{admin.name}</p>
           <p className="text-paper/40 truncate text-xs">{admin.email}</p>
+          <form action={logoutAction} className="mt-3">
+            <button
+              type="submit"
+              className="text-paper/60 hover:text-paper text-xs underline underline-offset-2"
+            >
+              Çıkış yap
+            </button>
+          </form>
         </div>
       </aside>
 

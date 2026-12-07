@@ -8,6 +8,7 @@ import { Brand, BRAND_NAME, OperatorLogo } from "@/components/brand";
 import { CookieNotice, CookiePreferencesButton } from "@/components/cookie-notice";
 import { Analytics } from "@/components/analytics";
 import { sanitizeIds } from "@/lib/analytics";
+import { logoutAction } from "@/app/(auth)/actions";
 import { OPERATOR_NAME, SITE_NAME, jsonLd, siteUrl } from "@/lib/site";
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
@@ -92,6 +93,11 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
                 <Link href="/hesabim" className="btn btn-ink px-3 py-2 text-sm">
                   Hesabım
                 </Link>
+                <form action={logoutAction}>
+                  <button type="submit" className="btn btn-ghost px-3 py-2 text-sm">
+                    Çıkış yap
+                  </button>
+                </form>
               </>
             ) : (
               <>
@@ -157,20 +163,23 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
             </nav>
           )}
 
-          {pages.length > 0 && (
-            <nav className="text-sm">
-              <p className="text-ink-muted mb-2 text-xs tracking-wide uppercase">Bilgi</p>
-              <ul className="space-y-1.5">
-                {pages.map((page) => (
-                  <li key={page.slug}>
-                    <Link href={`/${page.slug}`} className="text-ink-soft hover:underline">
-                      {page.title}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </nav>
-          )}
+          <nav className="text-sm">
+            <p className="text-ink-muted mb-2 text-xs tracking-wide uppercase">Bilgi</p>
+            <ul className="space-y-1.5">
+              <li>
+                <Link href="/iletisim" className="text-ink-soft hover:underline">
+                  İletişim
+                </Link>
+              </li>
+              {pages.map((page) => (
+                <li key={page.slug}>
+                  <Link href={`/${page.slug}`} className="text-ink-soft hover:underline">
+                    {page.title}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
         </div>
 
         <div className="shell mt-8">

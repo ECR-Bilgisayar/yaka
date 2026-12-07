@@ -9,28 +9,70 @@ import { SITE_NAME, siteUrl } from "@/lib/site";
  * Herhangi bir SMTP sağlayıcısıyla çalışır: şirketin kendi posta sunucusu,
  * Yandex, Google Workspace, Brevo, Resend SMTP… Bilgiler .env'den okunur.
  *
- * SMTP tanımlı değilse e-posta gönderilmez, sadece sunucu loguna yazılır.
+ * SMTP_HOST girilmemiş ama SENDGRID_API_KEY varsa SendGrid'in SMTP'si
+ * (smtp.sendgrid.net, kullanıcı "apikey") kullanılır; gönderen adres
+ * MAIL_FROM yoksa SENDGRID_FROM_EMAIL / SENDGRID_FROM_NAME'den kurulur.
+ *
+ * Hiçbiri tanımlı değilse e-posta gönderilmez, sadece sunucu loguna yazılır.
  * Bu bilinçli: e-posta gönderilemedi diye sipariş ya da kayıt akışı
  * yarıda kalmamalı. Gönderim hataları da aynı sebeple yutulup loglanır.
  */
 
+type SmtpConfig = {
+  host: string;
+  port: number;
+  secure: boolean;
+  user: string | null;
+  password: string;
+};
+
+function smtpConfig(): SmtpConfig | null {
+  if (process.env.SMTP_HOST) {
+    const port = Number(process.env.SMTP_PORT || 587);
+    return {
+      host: process.env.SMTP_HOST,
+      port,
+      // 465 doğrudan TLS; 587 STARTTLS
+      secure: process.env.SMTP_SECURE ? process.env.SMTP_SECURE === "true" : port === 465,
+      user: process.env.SMTP_USER || null,
+      password: process.env.SMTP_PASSWORD ?? "",
+    };
+  }
+  if (process.env.SENDGRID_API_KEY) {
+    return {
+      host: "smtp.sendgrid.net",
+      port: 587,
+      secure: false,
+      user: "apikey",
+      password: process.env.SENDGRID_API_KEY,
+    };
+  }
+  return null;
+}
+
+/** Gönderen: MAIL_FROM, yoksa SendGrid'de doğrulanmış gönderen adresi */
+function mailFrom(): string | null {
+  if (process.env.MAIL_FROM) return process.env.MAIL_FROM;
+  const email = process.env.SENDGRID_FROM_EMAIL;
+  if (!email) return null;
+  const name = process.env.SENDGRID_FROM_NAME || SITE_NAME;
+  return `${name.replace(/["<>]/g, "")} <${email}>`;
+}
+
 export function isMailConfigured() {
-  return Boolean(process.env.SMTP_HOST && process.env.MAIL_FROM);
+  return Boolean(smtpConfig() && mailFrom());
 }
 
 let transporter: Transporter | null = null;
 
 function getTransport(): Transporter {
   if (!transporter) {
-    const port = Number(process.env.SMTP_PORT || 587);
+    const config = smtpConfig();
     transporter = nodemailer.createTransport({
-      host: process.env.SMTP_HOST,
-      port,
-      // 465 doğrudan TLS; 587 STARTTLS
-      secure: process.env.SMTP_SECURE ? process.env.SMTP_SECURE === "true" : port === 465,
-      auth: process.env.SMTP_USER
-        ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD ?? "" }
-        : undefined,
+      host: config?.host,
+      port: config?.port,
+      secure: config?.secure,
+      auth: config?.user ? { user: config.user, pass: config.password } : undefined,
     });
   }
   return transporter;
@@ -71,7 +113,7 @@ export async function sendMail(message: MailMessage): Promise<boolean> {
 
   try {
     await getTransport().sendMail({
-      from: process.env.MAIL_FROM,
+      from: mailFrom() ?? undefined,
       to: recipients,
       replyTo: message.replyTo,
       subject: `${message.subject} · ${SITE_NAME}`,

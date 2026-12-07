@@ -10,49 +10,33 @@ import {
 } from "./types";
 
 /**
- * Moka United kartla ödeme.
+ * Moka United kartla ödeme — Ortak Ödeme Sayfası (hosted checkout).
  *
- * DURUM: altyapı hazır, Moka'ya özel iki fonksiyon (start, verifyCallback)
- * Moka'nın resmi dokümanına göre tamamlanacak. Tamamlanana kadar
- * IMPLEMENTED = false kalır ve sitede "Kartla öde" hiç görünmez (bilgiler
- * girilmiş olsa bile).
+ * Kart bilgisi sitemize hiç gelmez: müşteri Moka'nın sayfasına yönlendirilir,
+ * 3D Secure sonrası Moka sonucu RedirectUrl'e (/api/odeme/moka) POST eder.
  *
- * Doğrulanmış bilgiler (Moka'nın PHP/Go SDK'larından):
- *   - Test: https://service.refmoka.com · Canlı: https://service.moka.com
- *     MOKA_TEST_MODE="false" olmadıkça test adresi kullanılır; Moka United
- *     markasıyla adres değiştiyse MOKA_BASE_URL ile verilir
- *   - Her istekte PaymentDealerAuthentication: DealerCode, Username, Password,
- *     CheckKey = sha256_hex(DealerCode + "MK" + Username + "PD" + Password)
- *   - 3D ödeme: POST /PaymentDealer/DoDirectPaymentThreeD
- *   - İşlem sorgusu: POST /PaymentDealer/GetDealerPaymentTrxDetailList
- *     (PaymentId, OtherTrxCode)
+ *   start          → /Api/WebPos/CreateWebPosRequest; dönen Url'e gidilir,
+ *                    CodeForHash ödeme kaydında (providerRawInit) saklanır
+ *   verifyCallback → hashValue, saklanan CodeForHash ile doğrulanır:
+ *                    SHA256(CodeForHash.toUpperCase() + "T") başarılı,
+ *                    "F" ile başarısız; ikisi de tutmazsa istek reddedilir
  *
- * Dokümandan teyit edilecekler (developer.mokaunited.com — bu çalışmada
- * erişilemedi):
- *   1. Hesapta "Ortak Ödeme Sayfası" var mı? Varsa onu kullanın: kart bilgisi
- *      sitemize hiç gelmez (PCI yükü yok). Yoksa DoDirectPaymentThreeD için
- *      sitede kart formu gerekir ve kart bilgisi sunucumuzdan geçer.
- *   2. 3D sonrası RedirectUrl'e gelen alanlar ve hashValue doğrulama formülü.
- *   3. Tutar biçimi (ondalıklı TL mi), para birimi kodu ("TL"), başarılı
- *      işlemin ResultCode / durum değeri.
- *   4. Test kartları (developer.mokaunited.com › Test kartları).
+ * Sitede görünmesi için: MOKA_DEALER_CODE / MOKA_USERNAME / MOKA_PASSWORD
+ * girilmiş olmalı ve panelde "Kredi kartı (Moka)" açık olmalı. Taksit üst
+ * sınırı paneldeki `moka_installments` ayarından okunur.
+ *
+ * Kaynak: developer.mokaunited.com (Ortak Ödeme Sayfası). Canlı bir ödemeyle
+ * henüz denenmedi: ilk gerçek ödemede yakından izleyin.
  */
 
-/** Moka'ya özel kısım tamamlanınca true yapın */
-const IMPLEMENTED = false;
-
-const BASE_URLS = {
-  test: "https://service.refmoka.com",
-  live: "https://service.moka.com",
-} as const;
+const WEBPOS_BASE_URL = "https://clientwebpos.mokaunited.com";
 
 function config() {
   return {
     dealerCode: process.env.MOKA_DEALER_CODE ?? "",
     username: process.env.MOKA_USERNAME ?? "",
     password: process.env.MOKA_PASSWORD ?? "",
-    baseUrl:
-      process.env.MOKA_BASE_URL || BASE_URLS[process.env.MOKA_TEST_MODE === "false" ? "live" : "test"],
+    baseUrl: process.env.MOKA_WEBPOS_BASE_URL || WEBPOS_BASE_URL,
   };
 }
 
@@ -71,34 +55,30 @@ function authentication() {
   };
 }
 
-/** Moka'ya JSON istek; ağ/HTTP hatası PaymentProviderError olur */
-export async function mokaRequest<T = unknown>(path: string, request: Record<string, unknown>) {
-  const response = await fetch(`${config().baseUrl}${path}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({
-      PaymentDealerAuthentication: authentication(),
-      PaymentDealerRequest: request,
-    }),
-    signal: AbortSignal.timeout(30_000),
-  }).catch((error: unknown) => {
-    throw new PaymentProviderError(`Moka'ya ulaşılamadı: ${String(error)}`);
-  });
-  if (!response.ok) {
-    throw new PaymentProviderError(`Moka HTTP ${response.status}`);
-  }
-  return (await response.json()) as {
-    Data: T;
-    ResultCode: string;
-    ResultMessage: string;
-    Exception: unknown;
-  };
+/** Dönüşteki hashValue'nun anlamı; "invalid" = sahte ya da bozuk istek */
+export function mokaHashOutcome(
+  codeForHash: string,
+  hashValue: string,
+): "paid" | "failed" | "invalid" {
+  const base = codeForHash.toUpperCase();
+  const hash = (suffix: string) => createHash("sha256").update(`${base}${suffix}`).digest("hex");
+  const given = hashValue.toLowerCase();
+  if (given === hash("T")) return "paid";
+  if (given === hash("F")) return "failed";
+  return "invalid";
 }
 
-/** Tutar: kuruş → Moka'nın beklediği ondalıklı TL (dokümandan teyit edilecek) */
-export function mokaAmount(amount: number) {
-  return toLira(amount);
+async function maxInstallment(): Promise<number | null> {
+  const { loadSettings, readNumber } = await import("@/lib/settings");
+  const value = readNumber(await loadSettings(["moka_installments"]), "moka_installments");
+  return value && value > 1 ? Math.floor(value) : null;
 }
+
+type WebPosResponse = {
+  Data: { Url: string; CodeForHash: string } | null;
+  ResultCode: string;
+  ResultMessage: string;
+};
 
 export const mokaProvider: CardPaymentProvider = {
   id: "moka",
@@ -106,28 +86,86 @@ export const mokaProvider: CardPaymentProvider = {
 
   isReady() {
     const { dealerCode, username, password } = config();
-    return IMPLEMENTED && Boolean(dealerCode && username && password);
+    return Boolean(dealerCode && username && password);
   },
 
   async start(input: StartInput): Promise<StartResult> {
-    // TODO(Moka): dokümana göre ortak ödeme sayfası ya da 3D ödeme başlatılır.
-    // OtherTrxCode = input.paymentId (dönüşte ödemeyi bulmak için),
-    // Amount = mokaAmount(input.amount), Currency = "TL",
-    // InstallmentNumber = input.installment, ClientIP = input.clientIp,
-    // RedirectUrl = input.callbackUrl. Moka'nın döndürdüğü adres
-    // { kind: "redirect", url } olarak verilir.
-    void input;
-    throw new PaymentProviderError("Moka entegrasyonu henüz tamamlanmadı.");
+    const installments = await maxInstallment();
+    const response = await fetch(`${config().baseUrl}/Api/WebPos/CreateWebPosRequest`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({
+        PaymentDealerAuthentication: authentication(),
+        WebPosRequest: {
+          Amount: toLira(input.amount),
+          Currency: "TL",
+          ClientWebPosTypeId: 1,
+          IsThreeD: 1,
+          IsPoolPayment: 0,
+          IsPreAuth: 0,
+          IsTokenized: 0,
+          Language: "tr",
+          // Dönüşte ödeme kaydını bulmak için bizim ödeme kimliğimiz
+          OtherTrxCode: input.paymentId,
+          ReturnHash: 1,
+          RedirectUrl: input.callbackUrl,
+          ShowCardBinInstallment: installments ? 1 : 0,
+          IsIncludedCommissionAmount: installments ? true : undefined,
+          InstallmentList: installments
+            ? Array.from({ length: installments }, (_, index) => index + 1)
+            : undefined,
+          BuyerInformation: {
+            BuyerFullName: input.buyer.name,
+            BuyerEmail: input.buyer.email ?? undefined,
+            BuyerGsmNumber: input.buyer.phone ? input.buyer.phone.replace(/\D/g, "") : undefined,
+          },
+        },
+      }),
+      signal: AbortSignal.timeout(30_000),
+    }).catch((error: unknown) => {
+      throw new PaymentProviderError(`Moka'ya ulaşılamadı: ${String(error)}`);
+    });
+
+    const result = (await response.json().catch(() => null)) as WebPosResponse | null;
+    if (!response.ok || !result || result.ResultCode !== "Success" || !result.Data) {
+      throw new PaymentProviderError(
+        `Moka ödeme başlatılamadı: ${result?.ResultMessage || `HTTP ${response.status}`}`,
+      );
+    }
+
+    return {
+      kind: "redirect",
+      url: result.Data.Url,
+      raw: { ResultCode: result.ResultCode, Url: result.Data.Url, CodeForHash: result.Data.CodeForHash },
+    };
   },
 
   async verifyCallback(params: URLSearchParams): Promise<CallbackResult> {
-    // TODO(Moka): 1) dönüşteki hashValue dokümandaki formülle doğrulanır,
-    // 2) güvence için işlem sunucudan sorgulanır:
-    //    mokaRequest("/PaymentDealer/GetDealerPaymentTrxDetailList",
-    //                { PaymentId: "", OtherTrxCode: paymentId })
-    // ve tahsil edilen tutar paidAmount olarak (kuruş) döner. Doğrulanamayan
-    // dönüşte hata fırlatılmalı.
-    void params;
-    throw new PaymentProviderError("Moka entegrasyonu henüz tamamlanmadı.");
+    const paymentId = params.get("OtherTrxCode") ?? "";
+    const hashValue = params.get("hashValue") ?? "";
+    if (!paymentId || !hashValue) throw new PaymentProviderError("Eksik Moka dönüşü.");
+
+    const { prisma } = await import("@/lib/prisma");
+    const payment = await prisma.payment.findUnique({
+      where: { id: paymentId },
+      select: { providerRef: true, providerRawInit: true },
+    });
+    const init = payment?.providerRawInit as { CodeForHash?: unknown } | null | undefined;
+    if (payment?.providerRef !== "moka" || typeof init?.CodeForHash !== "string") {
+      throw new PaymentProviderError("Moka ödeme kaydı bulunamadı.");
+    }
+
+    const outcome = mokaHashOutcome(init.CodeForHash, hashValue);
+    if (outcome === "invalid") throw new PaymentProviderError("Moka dönüşü doğrulanamadı.");
+
+    const message = params.get("resultMessage");
+    return {
+      paymentId,
+      outcome,
+      providerTxnId: params.get("trxCode") || null,
+      paidAmount: null,
+      message: outcome === "paid" ? null : message || "Ödeme tamamlanamadı.",
+      raw: Object.fromEntries(params),
+    };
   },
 };

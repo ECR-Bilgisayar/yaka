@@ -11,6 +11,7 @@ import { calculatePrice, type SelectedOptionInput } from "@/lib/pricing";
 import { formatKurus, toKurus } from "@/lib/money";
 import { FileUpload, formatBytes, type UploadedFile } from "@/components/file-upload";
 import { DESIGN_ACCEPT_ATTR, isPreviewableType } from "@/lib/storage-constants";
+import { renderPdfFirstPageToDataUrl } from "@/lib/pdf-preview";
 import { Lanyard3D } from "@/components/lanyard-3d";
 import { LivePreview, type PreviewDesign } from "./live-preview";
 
@@ -96,6 +97,30 @@ export function Configurator({
   const [design, setDesign] = useState<UploadedFile | null>(null);
   const [note, setNote] = useState("");
 
+  // PDF'ler tarayıcıda doğrudan görüntülenemediği için ilk sayfa render edilip
+  // ayrı bir PNG olarak tutulur; siparişe eklenen dosya (design.url) değişmez.
+  const isPdfDesign = design?.mimeType === "application/pdf";
+  const [pdfPreview, setPdfPreview] = useState<{ source: string; dataUrl: string | null } | null>(
+    null,
+  );
+
+  useEffect(() => {
+    if (!design || design.mimeType !== "application/pdf") return;
+    let cancelled = false;
+    const source = design.url;
+    renderPdfFirstPageToDataUrl(source).then((dataUrl) => {
+      if (!cancelled) setPdfPreview({ source, dataUrl });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [design]);
+
+  // Önizleme yalnızca şu anki dosyaya aitse geçerli; yeni dosyada sonuç gelene kadar "yükleniyor"
+  const currentPdfPreview = isPdfDesign && pdfPreview?.source === design?.url ? pdfPreview : null;
+  const pdfPreviewUrl = currentPdfPreview?.dataUrl ?? null;
+  const pdfPreviewFailed = currentPdfPreview !== null && currentPdfPreview.dataUrl === null;
+
   const router = useRouter();
   const [adding, startAdding] = useTransition();
   const [cartError, setCartError] = useState<string | null>(null);
@@ -168,13 +193,16 @@ export function Configurator({
 
   const previewDesign: PreviewDesign | null = design
     ? {
-        url: design.url,
+        url: isPdfDesign && pdfPreviewUrl ? pdfPreviewUrl : design.url,
         widthPx: design.widthPx,
         heightPx: design.heightPx,
-        isPreviewable: isPreviewableType(design.mimeType),
+        isPreviewable: isPdfDesign
+          ? pdfPreviewUrl !== null
+          : isPreviewableType(design.mimeType),
         originalName: design.originalName,
       }
     : null;
+  const pdfPreviewLoading = isPdfDesign && !pdfPreviewUrl && !pdfPreviewFailed;
 
   const quantityPresets = [
     product.minQuantity,
@@ -356,10 +384,18 @@ export function Configurator({
                     — üretim öncesi kontrol edip sizi arayacağız.
                   </p>
                 )}
-                {design.isValid === null && (
+                {design.isValid === null && !isPdfDesign && (
                   <p className="text-ink-muted mt-3 text-sm">
                     Bu dosya tipinin ölçüsü tarayıcıda okunamıyor; üretim öncesi biz kontrol
                     edeceğiz.
+                  </p>
+                )}
+                {pdfPreviewLoading && (
+                  <p className="text-ink-muted mt-3 text-sm">PDF önizleniyor…</p>
+                )}
+                {pdfPreviewFailed && (
+                  <p className="text-ink-muted mt-3 text-sm">
+                    Bu PDF&apos;in önizlemesi oluşturulamadı; üretim öncesi biz kontrol edeceğiz.
                   </p>
                 )}
               </div>

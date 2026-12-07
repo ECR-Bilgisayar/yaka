@@ -6,7 +6,7 @@ import { after } from "next/server";
 import { z } from "zod";
 
 import { prisma } from "@/lib/prisma";
-import { signIn, hashPassword, TooManyAttempts } from "@/lib/auth";
+import { signIn, signOut, hashPassword, TooManyAttempts } from "@/lib/auth";
 import { clientIp, hit, tooManyMessage } from "@/lib/rate-limit";
 import { isLikelyBot } from "@/lib/bot-trap";
 import { sendMail } from "@/lib/mail";
@@ -261,4 +261,8 @@ export async function resetPasswordAction(
   await consumePasswordResetTokens(email);
 
   redirect("/giris?sifre=yenilendi");
+}
+
+export async function logoutAction() {
+  await signOut({ redirectTo: "/" });
 }

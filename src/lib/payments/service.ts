@@ -15,8 +15,9 @@ import { PaymentProviderError, type CardPaymentProvider } from "./types";
  *   completeCardPayment  → sağlayıcı dönüşü doğrulandıktan sonra: ödeme
  *                          PAID, sipariş "ödeme alındı" (bir kez), kayıtlar
  *
- * Sağlayıcı PAYMENT_PROVIDER ile seçilir ("moka" | "test"); boşsa kartla
- * ödeme kapalıdır ve sitede yalnızca havale görünür.
+ * Sağlayıcı PAYMENT_PROVIDER ile seçilir ("moka" | "test"); tanımlı değilse
+ * Moka. Moka bilgileri girilmemişse ya da panelde kapalıysa kartla ödeme
+ * görünmez, yalnızca havale kalır. PAYMENT_PROVIDER="" kartı tamamen kapatır.
  */
 
 const PROVIDERS: Record<string, CardPaymentProvider> = {
@@ -30,7 +31,7 @@ const PROVIDERS: Record<string, CardPaymentProvider> = {
  * panelden kapatılabilsin. Test sağlayıcısı bu ayara bakmaz.
  */
 export async function cardProvider(): Promise<CardPaymentProvider | null> {
-  const provider = PROVIDERS[process.env.PAYMENT_PROVIDER ?? ""];
+  const provider = PROVIDERS[process.env.PAYMENT_PROVIDER ?? "moka"];
   if (!provider?.isReady()) return null;
   if (provider.id === "moka") {
     const settings = await loadSettings(["moka_enabled"]);
