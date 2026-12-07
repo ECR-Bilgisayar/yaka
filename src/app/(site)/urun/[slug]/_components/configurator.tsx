@@ -243,7 +243,9 @@ export function Configurator({
         <section className="panel px-5 py-4">
           <h2 className="font-semibold">Adet</h2>
           <p className="text-ink-muted mt-1 text-sm">
-            Minimum {product.minQuantity} adet, {product.quantityStep} adetlik artışlarla.
+            Minimum {product.minQuantity} adet.
+            {quantityPresets.length > 1 &&
+              " Hazır seçenekler fiyat kademelerinin başladığı adetlerdir; istediğiniz adedi kutuya yazabilirsiniz."}
           </p>
 
           <div className="mt-3 flex flex-wrap gap-2">

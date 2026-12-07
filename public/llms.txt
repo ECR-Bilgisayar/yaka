@@ -1,0 +1,26 @@
+# Logolu Yaka İpi
+
+> Kurumsal yaka ipi, PVC kart ve ofset kart baskısı. Müşteri kendi tasarımını yükler, baskı öncesi dijital onay görseli gönderilir, onaydan sonra üretime geçilir. Siparişler 50 adetten başlar. ECR Group markasıdır.
+
+## Ürünler
+- [Tek Kanca Yaka İpi](https://logoluyakaipi.com/urun/tek-kanca-yaka-ipi): Tek kancalı, 90 cm boyunda; genişlik seçilebilir.
+- [Çift Kanca Yaka İpi](https://logoluyakaipi.com/urun/cift-kanca-yaka-ipi): Çift kancalı, 92 cm boyunda; genişlik seçilebilir.
+- [PVC Kart](https://logoluyakaipi.com/urun/pvc-kart): 90 × 130 mm dikey PVC kart baskısı.
+- [Ofset Kart](https://logoluyakaipi.com/urun/ofset-kart): 100 × 140 mm dikey ofset kart baskısı.
+
+## Sipariş ve teklif
+- [Teklif iste](https://logoluyakaipi.com/teklif): Yüksek adetli ve özel siparişler için fiyat teklifi.
+- [Kayıt ol](https://logoluyakaipi.com/kayit): Tasarım yüklemek ve sipariş vermek için hesap.
+- [İletişim](https://logoluyakaipi.com/iletisim)
+
+## ECR Group markaları
+- [ECR Group](https://www.ecr.com.tr/): Çatı şirket; 2014'ten beri teknoloji kiralama.
+- [Etkinlik Bilgisayar](https://etkinlikbilgisayar.com/): Bilgisayar, tablet, ekran ve IT ekipmanı kiralama (ana marka).
+- [Etkinlik Kiralama](https://www.etkinlikkiralama.com/): 360 Booth, photobooth, VR ve e-spor gibi etkinlik deneyimleri.
+- [Event Computer Rental](https://www.eventcomputerrental.com/): İngilizce hizmet sitesi.
+- [Antalya Kiralama](https://www.antalyakiralama.com/): Antalya bölgesinde teknoloji ve ses-görüntü kiralama.
+- [Oculus Kiralama](https://www.oculuskiralama.com/): Kurumsal VR gözlük kiralama.
+- [VR Tamir Merkezi](https://vrtamirmerkezi.com/): VR cihaz tamiri, bakımı ve kiralaması.
+- [E-Spor Arena](https://www.e-sporarena.com/): E-spor ve gaming ekipmanı kiralama.
+- [İnternet Kiralama](https://internetkiralama.com/): Starlink ve Radiolink ile etkinlik interneti.
+- [ECR LiveSub](https://altyaziceviri.com/): Canlı etkinlikler için yapay zekâ destekli altyazı ve çeviri.

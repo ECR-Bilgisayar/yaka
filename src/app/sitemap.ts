@@ -15,7 +15,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }),
     prisma.sitePage.findMany({
       where: { isActive: true },
-      select: { slug: true, updatedAt: true },
+      select: { slug: true, updatedAt: true, content: true },
     }),
     prisma.landingPage.findMany({
       where: { isActive: true },
@@ -39,11 +39,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.8,
     })),
     { url: siteUrl("/teklif"), changeFrequency: "monthly", priority: 0.6 },
-    ...pages.map((page) => ({
-      url: siteUrl(`/${page.slug}`),
-      lastModified: page.updatedAt,
-      changeFrequency: "yearly" as const,
-      priority: 0.2,
-    })),
+    // [slug] sayfası içeriği boşsa 404 veriyor; boş sayfayı listeye koyma
+    ...pages
+      .filter((page) => page.content.trim().length > 0)
+      .map((page) => ({
+        url: siteUrl(`/${page.slug}`),
+        lastModified: page.updatedAt,
+        changeFrequency: "yearly" as const,
+        priority: 0.2,
+      })),
   ];
 }

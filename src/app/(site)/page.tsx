@@ -34,6 +34,8 @@ export default async function HomePage() {
       "tax_rate",
       "prices_include_tax",
       "quote_threshold_quantity",
+      "moka_enabled",
+      "bank_transfer_enabled",
     ]),
   ]);
 
@@ -80,13 +82,23 @@ export default async function HomePage() {
     product.tiers.some((tier) => !tier.requiresQuote && tier.unitPrice > 0),
   );
 
-  /** En düşük yayınlanmış birim fiyat; hiç fiyat girilmemişse null */
-  function startingPrice(tiers: Array<{ unitPrice: unknown; requiresQuote: boolean }>) {
-    const priced = tiers
-      .filter((tier) => !tier.requiresQuote && Number(tier.unitPrice) > 0)
-      .map((tier) => Number(tier.unitPrice));
-    return priced.length > 0 ? Math.min(...priced) : null;
-  }
+  // Ödeme yöntemi metni panel ayarından gelir; sayfanın iki yerinde farklı
+  // yöntem yazması (şeritte "havale", kurumsalda "kredi kartı") önlenir.
+  const cardPayment = readBoolean(settings, "moka_enabled");
+  const bankTransfer = readBoolean(settings, "bank_transfer_enabled", true);
+  const paymentLabel =
+    cardPayment && bankTransfer
+      ? "Kredi kartı veya havale/EFT"
+      : cardPayment
+        ? "Kredi kartı"
+        : "Havale/EFT";
+
+  const heroStats = [
+    { value: minQuantity.toString(), label: "adetten başlar" },
+    ...(lanyards.length ? [{ value: "90/92", label: "cm boy seçeneği" }] : []),
+    // Üretim süresi panelde girilmemişse "—" göstermek yerine hiç gösterme
+    ...(productionDays ? [{ value: String(productionDays), label: "iş günü üretim" }] : []),
+  ];
 
   return (
     <>
@@ -120,12 +132,12 @@ export default async function HomePage() {
               </Link>
             </div>
 
-            <dl className="border-line mt-12 grid max-w-lg grid-cols-3 border-t pt-6">
-              {[
-                { value: minQuantity.toString(), label: "adetten başlar" },
-                { value: lanyards.length ? "90/92" : "—", label: "cm boy seçeneği" },
-                { value: productionDays ? String(productionDays) : "—", label: "iş günü üretim" },
-              ].map((stat) => (
+            <dl
+              className={`border-line mt-12 grid max-w-lg border-t pt-6 ${
+                heroStats.length === 3 ? "grid-cols-3" : heroStats.length === 2 ? "grid-cols-2" : "grid-cols-1"
+              }`}
+            >
+              {heroStats.map((stat) => (
                 <div key={stat.label}>
                   <dt className="spec text-ink text-3xl font-medium">{stat.value}</dt>
                   <dd className="text-ink-muted mt-1 text-xs">{stat.label}</dd>
@@ -162,7 +174,7 @@ export default async function HomePage() {
                 "PVC 90 × 130 mm",
                 "Ofset 100 × 140 mm",
                 "Baskı öncesi dijital onay",
-                "E-fatura & havale",
+                cardPayment ? "E-fatura · kart & havale" : "E-fatura & havale",
               ].map((item) => (
                 <span
                   key={item}
@@ -184,7 +196,7 @@ export default async function HomePage() {
         </div>
 
         <h2 className="display-lg mt-6 max-w-2xl">
-          İki ürün, sonsuz <span className="accent-word">tasarım</span>.
+          {countWord(products.length)} ürün, sonsuz <span className="accent-word">tasarım</span>.
         </h2>
 
         <div className="mt-10 grid gap-4 md:grid-cols-2">
@@ -197,7 +209,7 @@ export default async function HomePage() {
               summary={product.summary}
               size={formatPrintSize(product.kind, product.printWidthMm, product.printHeightMm)}
               minQuantity={product.minQuantity}
-              startingPrice={startingPrice(product.priceTiers)}
+              price={cardPrice(product.minQuantity, product.priceTiers)}
               cover={product.images[0] ?? null}
               sketch={sketchFor(product, lanyards)}
             />
@@ -222,7 +234,7 @@ export default async function HomePage() {
                   summary={product.summary}
                   size={formatPrintSize(product.kind, product.printWidthMm, product.printHeightMm)}
                   minQuantity={product.minQuantity}
-                  startingPrice={startingPrice(product.priceTiers)}
+                  price={cardPrice(product.minQuantity, product.priceTiers)}
                   cover={product.images[0] ?? null}
                   sketch={sketchFor(product, cards)}
                 />
@@ -351,7 +363,7 @@ export default async function HomePage() {
                 Kurumsal alımda beklediğiniz <span className="accent-word">düzen</span>.
               </h2>
               <p className="mt-6 max-w-lg text-lg leading-relaxed text-paper/70">
-                Havale/EFT ile ödeme, e-fatura, cari çalışma ve yüksek adetlerde size özel fiyat.
+                {cardPayment ? "Kredi kartı veya havale/EFT" : "Havale/EFT"} ile ödeme, e-fatura, cari çalışma ve yüksek adetlerde size özel fiyat.
                 Tekrar siparişte aynı tasarımı tek tıkla yeniden gönderiyorsunuz.
               </p>
               <Link href="/teklif" className="btn btn-primary mt-8">
@@ -361,7 +373,7 @@ export default async function HomePage() {
 
             <ul className="border-paper/15 divide-paper/10 divide-y border-t">
               {[
-                ["Ödeme", "Kredi kartı veya havale/EFT"],
+                ["Ödeme", paymentLabel],
                 ["Fatura", "E-fatura ve e-arşiv"],
                 ["Cari", "Anlaşmalı müşteriye özel fiyat"],
                 ["Takip", "Sipariş durumu kendi panelinizde"],
@@ -428,7 +440,7 @@ function ProductCard({
   summary,
   size,
   minQuantity,
-  startingPrice,
+  price,
   cover,
   sketch,
 }: {
@@ -440,7 +452,7 @@ function ProductCard({
   summary: string | null;
   size: string | null;
   minQuantity: number;
-  startingPrice: number | null;
+  price: CardPrice | null;
 }) {
   return (
     // Kart ızgara satırının boyuna uzar; alt satır (adet / fiyat) hep en altta
@@ -474,10 +486,16 @@ function ProductCard({
         <div className="min-h-8 flex-1" />
         <div className="border-line-soft flex items-end justify-between border-t pt-4">
           <span className="spec text-ink-muted text-xs">min {minQuantity} adet</span>
-          {startingPrice !== null ? (
+          {price !== null ? (
             <span className="text-right">
-              <span className="spec text-ink text-xl font-medium">{formatLira(startingPrice)}</span>
-              <span className="text-ink-muted ml-1 text-xs">/ adet&apos;ten</span>
+              <span className="spec text-ink text-xl font-medium">{formatLira(price.base)}</span>{" "}
+              <span className="text-ink-muted text-xs">/ adet</span>
+              {price.best && (
+                <span className="text-ink-muted spec mt-0.5 block text-xs">
+                  {price.best.minQuantity.toLocaleString("tr-TR")}+ adette{" "}
+                  {formatLira(price.best.unitPrice)}
+                </span>
+              )}
             </span>
           ) : (
             <span className="text-flame-600 text-sm font-medium">
@@ -489,4 +507,46 @@ function ProductCard({
       </div>
     </Link>
   );
+}
+
+type Tier = { minQuantity: number; unitPrice: unknown; requiresQuote: boolean };
+
+type CardPrice = {
+  /** Minimum adette ödenecek birim fiyat — ürün sayfasının varsayılanı */
+  base: number;
+  /** Daha yüksek adette daha düşük fiyat varsa en düşüğü */
+  best: { minQuantity: number; unitPrice: number } | null;
+};
+
+/**
+ * Kartta gösterilecek fiyat. Eskiden en düşük kademe fiyatı (ör. 1.001+ adet)
+ * "₺15'ten" diye gösteriliyordu; ürün sayfası ise minimum adette ₺20
+ * açılıyordu. Artık önce minimum adetteki fiyat, altında en iyi kademe.
+ * Minimum adetteki kademe fiyatsız ya da teklife ayrılmışsa "Teklif alın".
+ */
+function cardPrice(minQuantity: number, tiers: Tier[]): CardPrice | null {
+  const priced = tiers
+    .filter((tier) => !tier.requiresQuote && Number(tier.unitPrice) > 0)
+    .map((tier) => ({ minQuantity: tier.minQuantity, unitPrice: Number(tier.unitPrice) }))
+    .sort((a, b) => a.minQuantity - b.minQuantity);
+
+  const baseTier = [...tiers]
+    .filter((tier) => tier.minQuantity <= minQuantity)
+    .sort((a, b) => b.minQuantity - a.minQuantity)[0];
+  if (!baseTier || baseTier.requiresQuote || !(Number(baseTier.unitPrice) > 0)) return null;
+
+  const base = Number(baseTier.unitPrice);
+  const cheapest = priced.reduce<CardPrice["best"]>(
+    (best, tier) => (tier.unitPrice < (best?.unitPrice ?? base) ? tier : best),
+    null,
+  );
+
+  return { base, best: cheapest };
+}
+
+const COUNT_WORDS = ["", "Tek", "İki", "Üç", "Dört", "Beş", "Altı", "Yedi", "Sekiz", "Dokuz", "On"];
+
+/** Başlıktaki ürün sayısı veritabanındaki aktif ürün sayısından gelir */
+function countWord(count: number) {
+  return COUNT_WORDS[count] ?? count.toLocaleString("tr-TR");
 }
