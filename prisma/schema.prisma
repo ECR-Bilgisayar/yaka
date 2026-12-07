@@ -508,6 +508,8 @@ model Proof {
   respondedAt DateTime?
   /// Onay gelmezse sürecin bekleyeceği son tarih
   expiresAt   DateTime?
+  /// Son gün geçince müşteriye hatırlatma gönderildi (bir kez)
+  reminderSentAt DateTime?
 
   @@index([orderId, version])
 }

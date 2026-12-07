@@ -12,7 +12,7 @@ import {
   orderStatusBadgeClass,
 } from "@/lib/order-status";
 import { formatIban, TRANSFER_STATUS_META } from "@/lib/bank";
-import { canDeclareTransfer } from "@/lib/order-workflow";
+import { canDeclareTransfer, isPastDeadline } from "@/lib/order-workflow";
 import { isPreviewableType } from "@/lib/storage-constants";
 import { ReorderButton } from "../_components/reorder-button";
 import { TransferForm } from "./_components/transfer-form";
@@ -125,9 +125,16 @@ export default async function CustomerOrderPage({
             <span className="text-ink-muted spec text-sm">
               {latestProof.version}. sürüm
               {latestProof.expiresAt &&
+                !isPastDeadline(latestProof.expiresAt) &&
                 ` · son gün ${latestProof.expiresAt.toLocaleDateString("tr-TR")}`}
             </span>
           </div>
+          {latestProof.expiresAt && isPastDeadline(latestProof.expiresAt) && (
+            <p className="border-amber-line/30 text-ink-soft mt-3 rounded-[6px] border bg-[#fbf3e3] px-3 py-2 text-sm">
+              Onay süresi {latestProof.expiresAt.toLocaleDateString("tr-TR")} tarihinde doldu.
+              Onayınız olmadan üretime başlayamıyoruz; onay geciktikçe teslim tarihi de ileri kayar.
+            </p>
+          )}
           <p className="text-ink-soft mt-1 text-sm">
             Tasarımınızı baskı ölçülerine yerleştirdik. Basılacak hali aşağıdaki gibidir.
           </p>

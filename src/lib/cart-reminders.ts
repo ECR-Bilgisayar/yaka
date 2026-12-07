@@ -7,7 +7,7 @@ import { loadSettings, readBoolean, readNumber } from "@/lib/settings";
 /**
  * Terk edilen sepet hatırlatması.
  *
- * Zamanlanmış görev (/api/cron/sepet-hatirlatma) bu modülü çalıştırır.
+ * Günlük zamanlanmış görev (/api/cron/gunluk) bu modülü çalıştırır.
  * Kurallar:
  *   - Panelde açık olmalı (Ayarlar › Sepet hatırlatma; varsayılan kapalı).
  *   - Sepete son dokunuştan en az `abandoned_cart_delay_hours` saat, en çok

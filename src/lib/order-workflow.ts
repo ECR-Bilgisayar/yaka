@@ -62,6 +62,14 @@ export function canDeclareTransfer(order: { status: OrderStatus; paymentMethod: 
   return order.status === "AWAITING_PAYMENT" && order.paymentMethod === "BANK_TRANSFER";
 }
 
+/** Son günü geçmiş, yanıt bekleyen onay görseli olan siparişler (Prisma filtresi) */
+export function overdueProofFilter() {
+  return {
+    status: "PROOF_SENT" as const,
+    proofs: { some: { status: "SENT" as const, expiresAt: { lt: new Date() } } },
+  };
+}
+
 /** Yanıt bekleyen onay görselinin son günü geçti mi */
 export function isPastDeadline(deadline: Date | null): boolean {
   return deadline !== null && deadline.getTime() < Date.now();

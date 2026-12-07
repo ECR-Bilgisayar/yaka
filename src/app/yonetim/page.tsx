@@ -3,6 +3,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { formatLira } from "@/lib/money";
 import { ORDER_STATUS_META, orderStatusBadgeClass } from "@/lib/order-status";
+import { overdueProofFilter } from "@/lib/order-workflow";
 
 export default async function AdminDashboard() {
   const [openOrders, awaitingProof, inProduction, newQuotes, missingPrices, recent, todo] =
@@ -32,6 +33,7 @@ export default async function AdminDashboard() {
         where: {
           OR: [
             { transferNote: { some: { status: "DECLARED" } } },
+            overdueProofFilter(),
             {
               status: {
                 in: ["PAYMENT_RECEIVED", "PROOF_PENDING", "REVISION_REQUESTED", "PROOF_APPROVED"],
@@ -64,6 +66,8 @@ export default async function AdminDashboard() {
         return "Revizyonu yap, yeni sürüm gönder";
       case "PROOF_APPROVED":
         return "Üretime al";
+      case "PROOF_SENT":
+        return "Onay süresi geçti, müşteriyi ara";
       default:
         return ORDER_STATUS_META[order.status].label;
     }
