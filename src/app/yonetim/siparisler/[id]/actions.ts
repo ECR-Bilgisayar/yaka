@@ -42,7 +42,7 @@ export async function updateOrderStatus(payload: unknown): Promise<ActionResult>
 
   const order = await prisma.order.findUnique({
     where: { id: orderId },
-    select: { status: true },
+    select: { status: true, paidAt: true },
   });
   if (!order) return { ok: false, error: "Sipariş bulunamadı." };
 
@@ -70,8 +70,12 @@ export async function updateOrderStatus(payload: unknown): Promise<ActionResult>
       note: note || null,
       isPublic,
       actorId: admin.id,
+      // Ödeme tarihi ilk tahsilatta yazılır; "beklemede"den geri dönüşte
+      // değişirse satış raporunda sipariş başka döneme kayar
       data:
-        status === "PAYMENT_RECEIVED" ? { paidAt: new Date(), paymentStatus: "PAID" } : undefined,
+        status === "PAYMENT_RECEIVED"
+          ? { paidAt: order.paidAt ?? new Date(), paymentStatus: "PAID" }
+          : undefined,
     }),
   );
 

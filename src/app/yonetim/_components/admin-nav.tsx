@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 const LINKS = [
   { href: "/yonetim", label: "Genel Bakış", exact: true },
   { href: "/yonetim/siparisler", label: "Siparişler" },
+  { href: "/yonetim/raporlar", label: "Raporlar" },
   { href: "/yonetim/fiyatlar", label: "Fiyatlar" },
   { href: "/yonetim/urunler", label: "Ürünler" },
   { href: "/yonetim/secenekler", label: "Seçenekler" },

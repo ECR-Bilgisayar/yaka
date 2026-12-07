@@ -22,7 +22,7 @@ claude/faz1-marka-seo-eposta → claude/faz2-siparis-akisi → claude/faz2b-tekl
 → claude/ana-sayfa-revizyon → claude/durum-lint
 → claude/mesafeli-satis-onayi → claude/mesafeli-satis-bireysel (geri alındı)
 → claude/kurumsal-fatura → claude/istek-siniri → claude/hesap-bilgileri
-→ claude/testler   (en güncel)
+→ claude/testler → claude/raporlar   (en güncel)
 ```
 
 Yeni paket eklendi (`nodemailer`): yayın ortamında `pnpm install`.
@@ -166,12 +166,38 @@ Sepet → Sipariş (havale) → Havale bildirimi (+dekont) → Yönetici onayı
 |---|---|
 | Genel bakış | Sayaçlar, sıradaki işler, boş fiyat uyarısı |
 | Siparişler / detay | Havale onayı, onay görseli gönderme, kargo, teslimat adresi, durum geçmişi |
+| Raporlar | Satış, ürün, müşteri, teklif dönüşümü ve operasyon özetleri; CSV dışa aktarma (yeni, aşağıda) |
 | Fiyatlar, Ürünler, Seçenekler | Kademe ve seçenek fiyatları, ürün görselleri |
 | İçerik | SSS, yasal metinler, şablon dosyaları |
 | Açılış Sayfaları | SEO sayfaları (yeni) |
 | Teklif Talepleri | Durum, not, teklif e-postası, siparişe çevirme |
 | Müşteriler | Arama, cari, özel indirim, yetki |
 | Ayarlar | KDV, üretim/onay süreleri, kargo, havale hesapları, iletişim, bildirimler, analitik, sepet hatırlatma |
+
+### Raporlar (`/yonetim/raporlar`)
+
+Veritabanı değişikliği yok; mevcut sipariş, teklif ve durum geçmişinden hesaplanır.
+
+- **Dönem:** bu ay, geçen ay, son 30/90 gün, bu yıl, geçen yıl ya da iki tarih
+  arası. Günler Türkiye saatine göre bölünür. Her dönem bir öncekiyle
+  karşılaştırılır (bu ay ↔ geçen ayın aynı günleri, bu yıl ↔ geçen yılın aynı
+  günleri).
+- **Satış nedir:** ödemesi alınmış, iptal/iade edilmemiş sipariş; ödemenin
+  alındığı güne yazılır. Ödeme bekleyen ve iptal edilen siparişler ayrıca
+  gösterilir.
+- **Ekranda:** satış (KDV dahil / hariç), sipariş sayısı, ortalama sipariş;
+  günlük ya da aylık satış grafiği (tablo görünümüyle); ürün bazında adet ve
+  tutar; müşteri tipi, ödeme yöntemi, sipariş kaynağı (site / teklif); en çok
+  alan 10 müşteri, ilk kez / tekrar alan üye; teklif dönüşüm oranı; ödemeden
+  teslime ortanca süre, söz verilen tarihte teslim oranı, baskı onayı süresi ve
+  revizyon oranı.
+- **Excel'e aktar:** dönemdeki satışlar sipariş başına bir satır (CSV; Türkçe
+  Excel'de doğrudan açılır).
+- Bu iş sırasında düzeltilen: "beklemede"den tekrar "ödeme alındı"ya geçen
+  siparişin ödeme tarihi yeniden yazılıyordu; artık ilk ödeme tarihi korunur.
+- **Ölçülemeyenler:** terk edilen sepet hatırlatmasının geri kazandırdığı satış
+  (hatırlatma ile sipariş arasında kayıt yok) ve trafik/dönüşüm (Google
+  Analytics'te).
 
 ---
 
@@ -205,9 +231,9 @@ AWAITING_PAYMENT → PAYMENT_RECEIVED → PROOF_PENDING → PROOF_SENT
 - **Doğrulama:** her iş yerel PostgreSQL + sahte SMTP alıcısı + Playwright ile
   uçtan uca denendi; `pnpm build`, `pnpm typecheck` ve `pnpm lint` hatasız.
 - **Otomatik testler:** `pnpm test` (Node'un yerleşik test koşucusu, ek paket
-  yok). 40 test: para/KDV hesabı, fiyat kademeleri ve opsiyon/kurulum
+  yok). 51 test: para/KDV hesabı, fiyat kademeleri ve opsiyon/kurulum
   ücretleri, sipariş durum geçişleri, onay/fatura kuralları, açılış sayfaları,
-  bot tuzağı, görsel boyut okuma. `src/lib/rate-limit.db.test.ts` gerçek
+  bot tuzağı, görsel boyut okuma, rapor hesapları (dönem, Türkiye saati, dağılımlar, teslim/onay süreleri, CSV). `src/lib/rate-limit.db.test.ts` gerçek
   veritabanı ister; `DATABASE_URL` yoksa atlanır.
 - **Testlerin bulduğu hata (düzeltildi):** panelden ara bir fiyat kademesi
   silinirse ya da adet ilk kademenin altında kalırsa `resolveTier` üst sınırı
