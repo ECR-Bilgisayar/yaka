@@ -20,7 +20,8 @@ claude/faz1-marka-seo-eposta → claude/faz2-siparis-akisi → claude/faz2b-tekl
 → claude/faz3-seo-sayfalari → claude/teklif-siparis → claude/onay-hatirlatma
 → claude/onay-ikinci-hatirlatma → claude/onay-hatirlatma-ayar
 → claude/ana-sayfa-revizyon → claude/durum-lint
-→ claude/mesafeli-satis-onayi   (en güncel)
+→ claude/mesafeli-satis-onayi → claude/mesafeli-satis-bireysel (geri alındı)
+→ claude/kurumsal-fatura   (en güncel)
 ```
 
 Yeni paket eklendi (`nodemailer`): yayın ortamında `pnpm install`.
@@ -114,6 +115,10 @@ Sepet → Sipariş (havale) → Havale bildirimi (+dekont) → Yönetici onayı
   sözleşmeyi onaylar; onay olmadan havale bildirimi ve baskı onayı yapılamaz
   (sunucu da reddeder). Sitedeki siparişlerde onay ödeme adımında verilir.
   Her iki durumda onay tarihi ve sözleşme sürümü siparişe yazılır
+- **Kurumsal fatura bilgileri:** tekliften açılan siparişte kurumsal müşteri aynı
+  adımda firma ünvanı, vergi dairesi, vergi/TC no, fatura adresi (ve e-Fatura)
+  girer; siparişe dondurulur, firma profiline kaydedilir. Girilmeden ödeme ve
+  baskı onayı açılmaz. Kural: `src/lib/order-requirements.ts`
 
 ### Hatırlatmalar — günlük görev (`/api/cron/gunluk`, her gün 10:00 TSİ)
 - **Baskı onayı:** son gün geçince müşteriye 1. hatırlatma; panelde ayarlanan gün

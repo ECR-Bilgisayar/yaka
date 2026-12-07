@@ -12,6 +12,7 @@ import {
 } from "@/lib/order-status";
 import { PROOF_SENDABLE, SHIPPABLE, isPastDeadline } from "@/lib/order-workflow";
 import { loadSettings, readText } from "@/lib/settings";
+import { hasCorporateBilling } from "@/lib/order-requirements";
 import { StatusControl } from "./_components/status-control";
 import { AdminNoteBox } from "./_components/admin-note-box";
 import { TransferPanel } from "./_components/transfer-panel";
@@ -268,6 +269,32 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
                   )}
                 </dd>
               </div>
+              {order.quote && order.user?.accountType === "CORPORATE" && (
+                <div>
+                  <dt className="text-ink-muted text-xs">Fatura bilgileri (sipariş)</dt>
+                  <dd>
+                    {hasCorporateBilling(order.billingSnapshot) ? (
+                      <span>
+                        {order.billingSnapshot.companyName}
+                        <br />
+                        <span className="spec">
+                          {order.billingSnapshot.taxOffice} / {order.billingSnapshot.taxNumber}
+                        </span>
+                        {order.billingSnapshot.isEInvoice && " · e-Fatura"}
+                        <br />
+                        <span className="text-ink-soft">
+                          {order.billingSnapshot.line}, {order.billingSnapshot.district}/
+                          {order.billingSnapshot.city}
+                        </span>
+                      </span>
+                    ) : (
+                      <span className="text-amber-line">
+                        Müşteri fatura bilgilerini girmedi — havale bildirimi ve baskı onayı kapalı
+                      </span>
+                    )}
+                  </dd>
+                </div>
+              )}
               {order.user?.company && (
                 <div>
                   <dt className="text-ink-muted text-xs">Vergi</dt>

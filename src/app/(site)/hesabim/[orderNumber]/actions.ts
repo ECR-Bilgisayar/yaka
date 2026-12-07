@@ -9,6 +9,13 @@ import { getCurrentUser } from "@/lib/auth";
 import { canDeclareTransfer, transitionOrder } from "@/lib/order-workflow";
 import { notifyProofAnswered, notifyTransferDeclared } from "@/lib/notifications";
 import { currentTerms } from "@/lib/terms";
+import {
+  awaitsCustomerConfirmation,
+  isValidTaxNumber,
+  requiresBillingInfo,
+  requiresTermsAcceptance,
+  type CorporateBilling,
+} from "@/lib/order-requirements";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -26,13 +33,17 @@ async function ownedOrder(orderNumber: string) {
       status: true,
       paymentMethod: true,
       termsAcceptedAt: true,
+      billingSnapshot: true,
+      user: { select: { accountType: true } },
+      quote: { select: { id: true } },
     },
   });
   if (!order || order.userId !== user.id) return { user, order: null } as const;
   return { user, order } as const;
 }
 
-const TERMS_REQUIRED = "Önce sipariş sayfanızın üstündeki mesafeli satış sözleşmesini onaylayın.";
+const TERMS_REQUIRED =
+  "Önce sipariş sayfanızın üstündeki onay adımını tamamlayın (sözleşme onayı ve gerekiyorsa fatura bilgileri).";
 
 function refresh(orderNumber: string, orderId: string) {
   revalidatePath(`/hesabim/${orderNumber}`);
@@ -70,7 +81,7 @@ export async function declareTransfer(payload: unknown): Promise<ActionResult> {
   const { user, order } = await ownedOrder(data.orderNumber);
   if (!user) return { ok: false, error: "Oturumunuz kapanmış, yeniden giriş yapın." };
   if (!order) return { ok: false, error: "Sipariş bulunamadı." };
-  if (!order.termsAcceptedAt) return { ok: false, error: TERMS_REQUIRED };
+  if (awaitsCustomerConfirmation(order)) return { ok: false, error: TERMS_REQUIRED };
   if (!canDeclareTransfer(order)) {
     return { ok: false, error: "Bu sipariş için havale bildirimi beklenmiyor." };
   }
@@ -157,7 +168,7 @@ export async function answerProof(payload: unknown): Promise<ActionResult> {
   const { user, order } = await ownedOrder(data.orderNumber);
   if (!user) return { ok: false, error: "Oturumunuz kapanmış, yeniden giriş yapın." };
   if (!order) return { ok: false, error: "Sipariş bulunamadı." };
-  if (!order.termsAcceptedAt) return { ok: false, error: TERMS_REQUIRED };
+  if (awaitsCustomerConfirmation(order)) return { ok: false, error: TERMS_REQUIRED };
 
   // Sadece en son gönderilen ve henüz yanıtlanmamış görsel yanıtlanabilir
   const latest = await prisma.proof.findFirst({
@@ -203,44 +214,96 @@ export async function answerProof(payload: unknown): Promise<ActionResult> {
 
 // --------------------------------------------- mesafeli satış sözleşmesi
 
-const termsSchema = z.object({
+const billingSchema = z.object({
+  companyName: z.string().trim().min(2, "Firma ünvanını yazın.").max(200),
+  taxOffice: z.string().trim().min(2, "Vergi dairesini yazın.").max(100),
+  taxNumber: z
+    .string()
+    .transform((value) => value.replace(/\s/g, ""))
+    .refine(isValidTaxNumber, "Vergi numarası 10, TC kimlik numarası 11 haneli olmalı."),
+  isEInvoice: z.boolean(),
+  recipient: z.string().trim().min(2, "Fatura adresi için yetkili adını yazın.").max(120),
+  phone: z.string().trim().min(10, "Telefon numarasını yazın.").max(30),
+  city: z.string().trim().min(2, "İli yazın.").max(60),
+  district: z.string().trim().min(2, "İlçeyi yazın.").max(60),
+  line: z.string().trim().min(10, "Açık fatura adresini yazın.").max(500),
+  postCode: z.string().trim().max(10).optional(),
+});
+
+const confirmSchema = z.object({
   orderNumber: z.string().min(1),
-  accepted: z.literal(true, { message: "Sözleşmeyi okuduğunuzu ve onayladığınızı işaretleyin." }),
+  accepted: z.boolean(),
+  billing: billingSchema.optional(),
 });
 
 /**
- * Tekliften açılan siparişte müşteri sözleşmeyi ödeme sayfasında görmedi;
- * sipariş sayfasından onaylar. Onay tarih ve sözleşme sürümüyle kaydedilir.
+ * Tekliften açılan siparişte müşterinin onay adımı:
+ *   - mesafeli satış sözleşmesi onayı (herkes; tarih + sözleşme sürümü),
+ *   - kurumsal hesapta fatura bilgileri: siparişe dondurulur ve firma
+ *     profiline yazılır (sonraki siparişlerde hazır gelsin).
+ * İkisi tek istekte kaydedilir.
  */
-export async function acceptTerms(payload: unknown): Promise<ActionResult> {
-  const parsed = termsSchema.safeParse(payload);
+export async function confirmOrder(payload: unknown): Promise<ActionResult> {
+  const parsed = confirmSchema.safeParse(payload);
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Bilgileri kontrol edin." };
   }
+  const data = parsed.data;
 
-  const { user, order } = await ownedOrder(parsed.data.orderNumber);
+  const { user, order } = await ownedOrder(data.orderNumber);
   if (!user) return { ok: false, error: "Oturumunuz kapanmış, yeniden giriş yapın." };
   if (!order) return { ok: false, error: "Sipariş bulunamadı." };
-  if (order.termsAcceptedAt) return { ok: true };
   if (order.status === "CANCELLED") return { ok: false, error: "Bu sipariş iptal edilmiş." };
 
-  const terms = await currentTerms();
-  await prisma.$transaction([
-    // Aynı anda iki istek gelirse ilk onay korunur
-    prisma.order.updateMany({
-      where: { id: order.id, termsAcceptedAt: null },
-      data: { termsAcceptedAt: new Date(), termsVersion: terms.version },
-    }),
-    prisma.orderEvent.create({
+  const needsTerms = requiresTermsAcceptance(order);
+  const needsBilling = requiresBillingInfo(order);
+  if (!needsTerms && !needsBilling) return { ok: true };
+
+  if (needsTerms && !data.accepted) {
+    return { ok: false, error: "Sözleşmeyi okuduğunuzu ve onayladığınızı işaretleyin." };
+  }
+  if (needsBilling && !data.billing) {
+    return { ok: false, error: "Fatura bilgilerini doldurun." };
+  }
+
+  const terms = needsTerms ? await currentTerms() : null;
+  const billing: CorporateBilling | null = needsBilling ? data.billing! : null;
+  const notes = [
+    needsTerms && "Mesafeli satış sözleşmesini onayladınız.",
+    billing && `Fatura bilgileri kaydedildi (${billing.companyName}).`,
+  ].filter(Boolean);
+
+  await prisma.$transaction(async (tx) => {
+    await tx.order.update({
+      where: { id: order.id },
+      data: {
+        ...(terms ? { termsAcceptedAt: new Date(), termsVersion: terms.version } : {}),
+        ...(billing ? { billingSnapshot: { title: billing.companyName, ...billing } } : {}),
+      },
+    });
+    if (billing) {
+      const company = {
+        companyName: billing.companyName,
+        taxOffice: billing.taxOffice,
+        taxNumber: billing.taxNumber,
+        isEInvoice: billing.isEInvoice,
+      };
+      await tx.companyProfile.upsert({
+        where: { userId: user.id },
+        create: { userId: user.id, ...company },
+        update: company,
+      });
+    }
+    await tx.orderEvent.create({
       data: {
         orderId: order.id,
         status: order.status,
-        note: "Mesafeli satış sözleşmesini onayladınız.",
+        note: notes.join(" "),
         isPublic: true,
         actorId: user.id,
       },
-    }),
-  ]);
+    });
+  });
 
   refresh(order.orderNumber, order.id);
   return { ok: true };

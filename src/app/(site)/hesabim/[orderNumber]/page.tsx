@@ -17,7 +17,8 @@ import { isPreviewableType } from "@/lib/storage-constants";
 import { ReorderButton } from "../_components/reorder-button";
 import { TransferForm } from "./_components/transfer-form";
 import { ProofReview } from "./_components/proof-review";
-import { TermsAcceptance } from "./_components/terms-acceptance";
+import { OrderConfirmation } from "./_components/order-confirmation";
+import { requiresBillingInfo, requiresTermsAcceptance } from "@/lib/order-requirements";
 import { currentTerms } from "@/lib/terms";
 
 type SelectedOption = { optionLabel: string; valueLabel: string };
@@ -50,7 +51,17 @@ export default async function CustomerOrderPage({
         include: { upload: { select: { url: true, mimeType: true, originalName: true } } },
       },
       transferNote: { orderBy: { createdAt: "desc" } },
-      user: { select: { name: true, company: { select: { companyName: true } } } },
+      user: {
+        select: {
+          name: true,
+          phone: true,
+          accountType: true,
+          company: {
+            select: { companyName: true, taxOffice: true, taxNumber: true, isEInvoice: true },
+          },
+        },
+      },
+      quote: { select: { id: true } },
     },
   });
 
@@ -67,9 +78,34 @@ export default async function CustomerOrderPage({
   const olderProofs = awaitingProofAnswer ? order.proofs.slice(1) : order.proofs;
 
   // Tekliften açılan siparişte sözleşme onayı gelmeden ödeme ve baskı onayı yok
-  const needsTerms = !order.termsAcceptedAt && !isCancelled;
+  // Kurumsal hesapta tekliften açılan siparişte fatura bilgileri de istenir
+  const needsTerms = requiresTermsAcceptance(order);
+  const needsBilling = requiresBillingInfo(order);
+  const needsConfirmation = needsTerms || needsBilling;
   const terms = needsTerms ? await currentTerms() : null;
-  const showPayment = canDeclareTransfer(order) && !needsTerms;
+  const showPayment = canDeclareTransfer(order) && !needsConfirmation;
+
+  // Fatura formu, bilinenlerle dolu gelir: firma profili + siparişteki adres
+  const knownAddress = (order.billingSnapshot ?? order.shippingSnapshot) as Record<
+    string,
+    string | undefined
+  > | null;
+  const billingDefaults = {
+    // Tekliften açılan siparişte firma adı adresin başlığında duruyor
+    companyName:
+      order.user?.company?.companyName ??
+      knownAddress?.companyName ??
+      (knownAddress?.title && !/adresi$/i.test(knownAddress.title) ? knownAddress.title : ""),
+    taxOffice: order.user?.company?.taxOffice ?? "",
+    taxNumber: order.user?.company?.taxNumber ?? "",
+    isEInvoice: order.user?.company?.isEInvoice ?? false,
+    recipient: knownAddress?.recipient ?? order.user?.name ?? "",
+    phone: knownAddress?.phone ?? order.user?.phone ?? "",
+    city: knownAddress?.city ?? "",
+    district: knownAddress?.district ?? "",
+    line: knownAddress?.line ?? "",
+    postCode: knownAddress?.postCode ?? "",
+  };
   const pendingNotice = order.transferNote.find((notice) => notice.status === "DECLARED");
   const accounts = showPayment
     ? await prisma.bankAccount.findMany({
@@ -98,8 +134,14 @@ export default async function CustomerOrderPage({
         <p className="text-ink-soft">{ORDER_STATUS_META[order.status].hint}</p>
       )}
 
-      {needsTerms && (
-        <TermsAcceptance orderNumber={order.orderNumber} termsHref={terms?.href ?? null} />
+      {needsConfirmation && (
+        <OrderConfirmation
+          orderNumber={order.orderNumber}
+          termsHref={terms?.href ?? null}
+          needsTerms={needsTerms}
+          needsBilling={needsBilling}
+          defaults={billingDefaults}
+        />
       )}
 
       {!isCancelled && (
@@ -178,9 +220,9 @@ export default async function CustomerOrderPage({
             )}
           </div>
 
-          {needsTerms ? (
+          {needsConfirmation ? (
             <p className="text-ink-muted mt-4 text-sm">
-              Görseli onaylamak için önce yukarıdaki sözleşmeyi onaylayın.
+              Görseli onaylamak için önce yukarıdaki onay adımını tamamlayın.
             </p>
           ) : (
             <ProofReview orderNumber={order.orderNumber} proofId={latestProof.id} />

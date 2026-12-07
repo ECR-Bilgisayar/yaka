@@ -30,7 +30,14 @@ export async function notifyOrderPlaced(
   const order = await prisma.order.findUnique({
     where: { id: orderId },
     include: {
-      user: { select: { name: true, email: true, company: { select: { companyName: true } } } },
+      user: {
+        select: {
+          name: true,
+          email: true,
+          accountType: true,
+          company: { select: { companyName: true } },
+        },
+      },
       items: { select: { productName: true, quantity: true, lineTotal: true } },
     },
   });
@@ -63,7 +70,9 @@ export async function notifyOrderPlaced(
     }
     if (options.fromQuote) {
       paragraphs.push(
-        "Ödemeden önce sipariş sayfanızda kalemleri ve tutarı kontrol edip mesafeli satış sözleşmesini onaylamanız gerekiyor; onay tek tıkla yapılıyor.",
+        order.user?.accountType === "CORPORATE"
+          ? "Ödemeden önce sipariş sayfanızda kalemleri ve tutarı kontrol edip faturanın kesileceği firma bilgilerini (ünvan, vergi dairesi, vergi no, fatura adresi) girmeniz ve mesafeli satış sözleşmesini onaylamanız gerekiyor."
+          : "Ödemeden önce sipariş sayfanızda kalemleri ve tutarı kontrol edip mesafeli satış sözleşmesini onaylamanız gerekiyor; onay tek tıkla yapılıyor.",
       );
     }
 
