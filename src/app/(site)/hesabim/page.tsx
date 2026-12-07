@@ -27,6 +27,7 @@ export default async function AccountOrdersPage({
       orderNumber: true,
       status: true,
       grandTotal: true,
+      termsAcceptedAt: true,
       createdAt: true,
       _count: { select: { items: true } },
     },
@@ -69,8 +70,20 @@ export default async function AccountOrdersPage({
             </div>
           </div>
 
-          {ORDER_STATUS_META[order.status].hint && (
-            <p className="text-ink-soft mt-3 text-sm">{ORDER_STATUS_META[order.status].hint}</p>
+          {!order.termsAcceptedAt && order.status !== "CANCELLED" ? (
+            <p className="text-flame-700 mt-3 text-sm">
+              Siparişinizi onaylamanız bekleniyor.{" "}
+              <Link
+                href={`/hesabim/${order.orderNumber}#sozlesme`}
+                className="font-medium underline"
+              >
+                Onayla
+              </Link>
+            </p>
+          ) : (
+            ORDER_STATUS_META[order.status].hint && (
+              <p className="text-ink-soft mt-3 text-sm">{ORDER_STATUS_META[order.status].hint}</p>
+            )
           )}
 
           <div className="border-line-soft mt-4 flex flex-wrap items-center justify-end gap-4 border-t pt-4">

@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { canDeclareTransfer, transitionOrder } from "@/lib/order-workflow";
 import { notifyProofAnswered, notifyTransferDeclared } from "@/lib/notifications";
+import { currentTerms } from "@/lib/terms";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -18,11 +19,20 @@ async function ownedOrder(orderNumber: string) {
 
   const order = await prisma.order.findUnique({
     where: { orderNumber },
-    select: { id: true, orderNumber: true, userId: true, status: true, paymentMethod: true },
+    select: {
+      id: true,
+      orderNumber: true,
+      userId: true,
+      status: true,
+      paymentMethod: true,
+      termsAcceptedAt: true,
+    },
   });
   if (!order || order.userId !== user.id) return { user, order: null } as const;
   return { user, order } as const;
 }
+
+const TERMS_REQUIRED = "Önce sipariş sayfanızın üstündeki mesafeli satış sözleşmesini onaylayın.";
 
 function refresh(orderNumber: string, orderId: string) {
   revalidatePath(`/hesabim/${orderNumber}`);
@@ -60,6 +70,7 @@ export async function declareTransfer(payload: unknown): Promise<ActionResult> {
   const { user, order } = await ownedOrder(data.orderNumber);
   if (!user) return { ok: false, error: "Oturumunuz kapanmış, yeniden giriş yapın." };
   if (!order) return { ok: false, error: "Sipariş bulunamadı." };
+  if (!order.termsAcceptedAt) return { ok: false, error: TERMS_REQUIRED };
   if (!canDeclareTransfer(order)) {
     return { ok: false, error: "Bu sipariş için havale bildirimi beklenmiyor." };
   }
@@ -146,6 +157,7 @@ export async function answerProof(payload: unknown): Promise<ActionResult> {
   const { user, order } = await ownedOrder(data.orderNumber);
   if (!user) return { ok: false, error: "Oturumunuz kapanmış, yeniden giriş yapın." };
   if (!order) return { ok: false, error: "Sipariş bulunamadı." };
+  if (!order.termsAcceptedAt) return { ok: false, error: TERMS_REQUIRED };
 
   // Sadece en son gönderilen ve henüz yanıtlanmamış görsel yanıtlanabilir
   const latest = await prisma.proof.findFirst({
@@ -186,5 +198,50 @@ export async function answerProof(payload: unknown): Promise<ActionResult> {
 
   refresh(order.orderNumber, order.id);
   after(() => notifyProofAnswered(latest.id));
+  return { ok: true };
+}
+
+// --------------------------------------------- mesafeli satış sözleşmesi
+
+const termsSchema = z.object({
+  orderNumber: z.string().min(1),
+  accepted: z.literal(true, { message: "Sözleşmeyi okuduğunuzu ve onayladığınızı işaretleyin." }),
+});
+
+/**
+ * Tekliften açılan siparişte müşteri sözleşmeyi ödeme sayfasında görmedi;
+ * sipariş sayfasından onaylar. Onay tarih ve sözleşme sürümüyle kaydedilir.
+ */
+export async function acceptTerms(payload: unknown): Promise<ActionResult> {
+  const parsed = termsSchema.safeParse(payload);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Bilgileri kontrol edin." };
+  }
+
+  const { user, order } = await ownedOrder(parsed.data.orderNumber);
+  if (!user) return { ok: false, error: "Oturumunuz kapanmış, yeniden giriş yapın." };
+  if (!order) return { ok: false, error: "Sipariş bulunamadı." };
+  if (order.termsAcceptedAt) return { ok: true };
+  if (order.status === "CANCELLED") return { ok: false, error: "Bu sipariş iptal edilmiş." };
+
+  const terms = await currentTerms();
+  await prisma.$transaction([
+    // Aynı anda iki istek gelirse ilk onay korunur
+    prisma.order.updateMany({
+      where: { id: order.id, termsAcceptedAt: null },
+      data: { termsAcceptedAt: new Date(), termsVersion: terms.version },
+    }),
+    prisma.orderEvent.create({
+      data: {
+        orderId: order.id,
+        status: order.status,
+        note: "Mesafeli satış sözleşmesini onayladınız.",
+        isPublic: true,
+        actorId: user.id,
+      },
+    }),
+  ]);
+
+  refresh(order.orderNumber, order.id);
   return { ok: true };
 }

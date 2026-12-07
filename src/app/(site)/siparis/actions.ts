@@ -11,6 +11,7 @@ import { generateOrderNumber } from "@/lib/order-number";
 import { toLira } from "@/lib/money";
 import { loadSettings, readBoolean } from "@/lib/settings";
 import { notifyOrderPlaced } from "@/lib/notifications";
+import { currentTerms } from "@/lib/terms";
 
 export type CheckoutState = { error?: string; orderNumber?: string };
 
@@ -65,6 +66,8 @@ export async function placeOrder(payload: unknown): Promise<CheckoutState> {
     : 0;
 
   const orderNumber = await generateOrderNumber();
+  // Sözleşme onayı formda zorunlu; hangi sürümün onaylandığı siparişe yazılır
+  const terms = await currentTerms();
 
   const order = await prisma.$transaction(async (tx) => {
     const created = await tx.order.create({
@@ -86,6 +89,8 @@ export async function placeOrder(payload: unknown): Promise<CheckoutState> {
         contactEmail: user.email ?? null,
         contactPhone: data.shipping.phone,
         customerNote: data.customerNote,
+        termsAcceptedAt: new Date(),
+        termsVersion: terms.version,
         items: {
           create: priceable.map((item) => ({
             productId: item.productId,

@@ -413,6 +413,13 @@ model Order {
   customerNote String? @db.Text
   adminNote    String? @db.Text
 
+  /// Mesafeli satış sözleşmesi onayı. Sitedeki siparişte ödeme adımında,
+  /// tekliften açılan siparişte müşterinin sipariş sayfasında verilir;
+  /// onay olmadan havale bildirimi ve baskı onayı yapılamaz.
+  termsAcceptedAt DateTime?
+  /// Onaylanan sözleşmenin sürümü (sözleşme sayfasının son güncellenme anı)
+  termsVersion    String?
+
   /// Söz verilen teslim tarihi — üretim süresi netleşince otomatik hesaplanır
   promisedAt DateTime?
   paidAt     DateTime?

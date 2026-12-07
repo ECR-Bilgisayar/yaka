@@ -61,6 +61,11 @@ export async function notifyOrderPlaced(
         `Siparişinizi takip edebilmeniz, ödemenizi bildirebilmeniz ve baskı onayı verebilmeniz için ${customerEmail} adresiyle bir hesap açtık. Aşağıdaki butondan şifrenizi belirleyip giriş yapabilirsiniz (bağlantı 7 gün geçerli).`,
       );
     }
+    if (options.fromQuote) {
+      paragraphs.push(
+        "Ödemeden önce sipariş sayfanızda kalemleri ve tutarı kontrol edip mesafeli satış sözleşmesini onaylamanız gerekiyor; onay tek tıkla yapılıyor.",
+      );
+    }
 
     if (order.paymentMethod === "BANK_TRANSFER") {
       const accounts = await prisma.bankAccount.findMany({
@@ -70,7 +75,7 @@ export async function notifyOrderPlaced(
       });
       if (accounts.length > 0) {
         paragraphs.push(
-          `Ödemeyi aşağıdaki hesaplardan birine havale/EFT ile yapabilirsiniz. Açıklama alanına sipariş numaranızı (${order.orderNumber}) yazmanız yeterli.`,
+          `${options.fromQuote ? "Onayınızdan sonra ödemeyi" : "Ödemeyi"} aşağıdaki hesaplardan birine havale/EFT ile yapabilirsiniz. Açıklama alanına sipariş numaranızı (${order.orderNumber}) yazmanız yeterli.`,
           accounts
             .map((account) => `${account.bankName} — ${account.accountHolder}\n${account.iban}`)
             .join("\n\n"),

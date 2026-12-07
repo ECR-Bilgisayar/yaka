@@ -19,7 +19,8 @@ dal hepsini içerir; `main`'e tek seferde alınabilir:
 claude/faz1-marka-seo-eposta → claude/faz2-siparis-akisi → claude/faz2b-teklif-gorsel
 → claude/faz3-seo-sayfalari → claude/teklif-siparis → claude/onay-hatirlatma
 → claude/onay-ikinci-hatirlatma → claude/onay-hatirlatma-ayar
-→ claude/ana-sayfa-revizyon → claude/durum-lint   (en güncel)
+→ claude/ana-sayfa-revizyon → claude/durum-lint
+→ claude/mesafeli-satis-onayi   (en güncel)
 ```
 
 Yeni paket eklendi (`nodemailer`): yayın ortamında `pnpm install`.
@@ -36,6 +37,7 @@ Yeni paket eklendi (`nodemailer`): yayın ortamında `pnpm install`.
 | `2026-12-07_onay_hatirlatma_ayari.sql` | İkinci onay hatırlatması aralık ayarı |
 | `2026-12-07_onay_ikinci_hatirlatma.sql` | `Proof.reminderCount` (yukarıdakinden sonra) |
 | `2026-12-07_teklif_siparis.sql` | `QuoteRequest.orderId` (teklif ↔ sipariş) |
+| `2026-12-07_z_mesafeli_satis_onayi.sql` | Siparişte sözleşme onayı (tarih + sürüm); eski siparişleri onaylı sayar |
 
 - Hepsi tekrar çalıştırılabilir; var olan veriye dokunmaz.
 - Tablo/kolon değişiklikleri `prisma/migrations/` altında da var ve
@@ -108,6 +110,10 @@ Sepet → Sipariş (havale) → Havale bildirimi (+dekont) → Yönetici onayı
 - **Teklifi siparişe çevir**: kalemler, seçenekler, pazarlıklı fiyat, kargo,
   adres. Talep eden kayıtlı değilse hesap açılır, 7 gün geçerli "şifreni belirle"
   bağlantısı gider. Teklif siparişe bağlanır, iki kez çevrilemez
+- **Mesafeli satış onayı:** tekliften açılan siparişte müşteri sipariş sayfasında
+  sözleşmeyi onaylar; onay olmadan havale bildirimi ve baskı onayı yapılamaz
+  (sunucu da reddeder). Sitedeki siparişlerde onay ödeme adımında verilir.
+  Her iki durumda onay tarihi ve sözleşme sürümü siparişe yazılır
 
 ### Hatırlatmalar — günlük görev (`/api/cron/gunluk`, her gün 10:00 TSİ)
 - **Baskı onayı:** son gün geçince müşteriye 1. hatırlatma; panelde ayarlanan gün
@@ -160,7 +166,6 @@ AWAITING_PAYMENT → PAYMENT_RECEIVED → PROOF_PENDING → PROOF_SENT
 |---|---|
 | Online ödeme (Moka) | Hesap bilgileri. Veri modeli hazır (`Payment`); havale akışı bozulmadan eklenecek |
 | E-fatura | Sağlayıcı seçimi (Paraşüt / Logo / …) |
-| Tekliften açılan siparişte mesafeli satış onayı | Bireysel müşteri ilk girişte onaylasın mı? (hukuk) |
 | Sepet hatırlatma — bireysel müşteriler | 6563 kapsamında onay gerekip gerekmediği (hukuk) |
 | Fuar açılış sayfası | "Etkinlikten en az iki hafta önce sipariş verin" önerisi gerçek süreyle uyumlu mu? |
 | BRIEF'teki açık sorular | Aksesuar listesi, yaka poşeti ücreti, ekspres üretim, numune vb. — hepsi panelden girilir, kod gerekmez |

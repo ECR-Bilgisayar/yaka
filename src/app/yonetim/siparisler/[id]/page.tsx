@@ -254,6 +254,20 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
                 <dt className="text-ink-muted text-xs">Telefon</dt>
                 <dd className="spec">{order.user?.phone ?? order.contactPhone ?? "—"}</dd>
               </div>
+              <div>
+                <dt className="text-ink-muted text-xs">Mesafeli satış sözleşmesi</dt>
+                <dd>
+                  {order.termsAcceptedAt ? (
+                    <span className="text-sage-600">
+                      Onaylandı · {order.termsAcceptedAt.toLocaleString("tr-TR")}
+                    </span>
+                  ) : (
+                    <span className="text-amber-line">
+                      Müşteri onayı bekleniyor — havale bildirimi ve baskı onayı kapalı
+                    </span>
+                  )}
+                </dd>
+              </div>
               {order.user?.company && (
                 <div>
                   <dt className="text-ink-muted text-xs">Vergi</dt>

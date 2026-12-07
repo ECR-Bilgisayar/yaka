@@ -17,6 +17,8 @@ import { isPreviewableType } from "@/lib/storage-constants";
 import { ReorderButton } from "../_components/reorder-button";
 import { TransferForm } from "./_components/transfer-form";
 import { ProofReview } from "./_components/proof-review";
+import { TermsAcceptance } from "./_components/terms-acceptance";
+import { currentTerms } from "@/lib/terms";
 
 type SelectedOption = { optionLabel: string; valueLabel: string };
 type AddressSnapshot = {
@@ -64,7 +66,10 @@ export default async function CustomerOrderPage({
     order.status === "PROOF_SENT" && latestProof !== null && latestProof.status === "SENT";
   const olderProofs = awaitingProofAnswer ? order.proofs.slice(1) : order.proofs;
 
-  const showPayment = canDeclareTransfer(order);
+  // Tekliften açılan siparişte sözleşme onayı gelmeden ödeme ve baskı onayı yok
+  const needsTerms = !order.termsAcceptedAt && !isCancelled;
+  const terms = needsTerms ? await currentTerms() : null;
+  const showPayment = canDeclareTransfer(order) && !needsTerms;
   const pendingNotice = order.transferNote.find((notice) => notice.status === "DECLARED");
   const accounts = showPayment
     ? await prisma.bankAccount.findMany({
@@ -93,6 +98,10 @@ export default async function CustomerOrderPage({
         <p className="text-ink-soft">{ORDER_STATUS_META[order.status].hint}</p>
       )}
 
+      {needsTerms && (
+        <TermsAcceptance orderNumber={order.orderNumber} termsHref={terms?.href ?? null} />
+      )}
+
       {!isCancelled && (
         <section className="panel px-5 py-5">
           <h3 className="text-lg">Sipariş durumu</h3>
@@ -119,7 +128,7 @@ export default async function CustomerOrderPage({
       )}
 
       {awaitingProofAnswer && latestProof && (
-        <section className="panel border-flame-500/40 px-5 py-5" id="onay">
+        <section className="panel border-flame-500/40 scroll-mt-24 px-5 py-5" id="onay">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h3 className="text-lg">Baskı öncesi onayınız bekleniyor</h3>
             <span className="text-ink-muted spec text-sm">
@@ -169,12 +178,18 @@ export default async function CustomerOrderPage({
             )}
           </div>
 
-          <ProofReview orderNumber={order.orderNumber} proofId={latestProof.id} />
+          {needsTerms ? (
+            <p className="text-ink-muted mt-4 text-sm">
+              Görseli onaylamak için önce yukarıdaki sözleşmeyi onaylayın.
+            </p>
+          ) : (
+            <ProofReview orderNumber={order.orderNumber} proofId={latestProof.id} />
+          )}
         </section>
       )}
 
       {showPayment && (
-        <section className="panel px-5 py-5" id="odeme">
+        <section className="panel scroll-mt-24 px-5 py-5" id="odeme">
           <h3 className="text-lg">Ödeme</h3>
           {accounts.length > 0 && (
             <>
