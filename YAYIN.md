@@ -134,6 +134,10 @@ Yayın tamamlandıktan sonra, yerel makineden üretim veritabanına bağlanıp
 DATABASE_URL="<neon-connection-string>" SEED_ADMIN_EMAIL="siz@ecrbilgisayar.com" SEED_ADMIN_PASSWORD="<güçlü-bir-şifre>" pnpm db:seed
 ```
 
+> **Veritabanı zaten kuruluysa** (seed daha önce çalıştıysa) seed yerine
+> `sql/` klasöründeki dosyaları DURUM.md'de yazan sırayla çalıştırın; yeni ayar
+> alanlarını ve açılış sayfası taslaklarını onlar ekler.
+
 Bu komut ürünleri, seçenek gruplarını, ayarları ve yönetici hesabını açar.
 Fiyatları **oluşturmaz** — onları panelden gireceksiniz.
 
@@ -180,9 +184,8 @@ Yasal metin girilmeyen sayfa yayınlanmaz.
 
 | Konu | Durum |
 |---|---|
-| Online ödeme (Moka) | **Bağlanmadı.** Sipariş "ödeme bekleniyor" olarak açılıyor, havale hesapları gösteriliyor. Onay sonrası bağlanacak. |
-| Baskı öncesi onay (proof) arayüzü | Veri modeli hazır, ekranlar yapılmadı |
-| E-fatura entegrasyonu | Yok |
+| Online ödeme (Moka) | **Bağlanmadı.** Sipariş "ödeme bekleniyor" olarak açılıyor; müşteri havaleyi sipariş sayfasından bildiriyor, panelden onaylanıyor. Moka hesap bilgileri gelince bağlanacak. |
+| E-fatura entegrasyonu | Yok — sağlayıcı seçilince |
 
 ---
 

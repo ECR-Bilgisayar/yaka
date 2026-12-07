@@ -106,12 +106,7 @@ dışında 403 döner.
 
 Vercel + Neon + Supabase Storage adımları için [YAYIN.md](YAYIN.md).
 
-## Sıradaki işler
+## Durum ve sıradaki işler
 
-- [ ] Moka entegrasyonu (veri modeli hazır, `Payment` tablosu bekliyor)
-- [ ] Havale dekont bildirimi ekranı
-- [ ] Baskı öncesi onay (proof) gönderme/onaylama arayüzü
-- [ ] Ürün görseli yükleme ekranı
-- [ ] E-posta bildirimleri, e-fatura entegrasyonu
-- [ ] Çerez bildirimi
-# yaka
+Neyin hazır olduğu, yayın için yapılacaklar (SQL sırası, ortam değişkenleri)
+ve bekleyen kararlar [DURUM.md](DURUM.md) içinde.

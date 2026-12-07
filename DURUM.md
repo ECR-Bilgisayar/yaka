@@ -1,205 +1,180 @@
 # Durum
 
 Projede nerede olduğumuzun kaydı. Ürün kararları için [BRIEF.md](BRIEF.md),
-kurulum ve mimari için [README.md](README.md).
+kurulum ve mimari için [README.md](README.md), yayın adımları için
+[YAYIN.md](YAYIN.md).
 
-**Son güncelleme:** 5 Ağustos 2026
+**Son güncelleme:** 7 Aralık 2026
 
 ---
 
-## Tamamlananlar
+## Yayına almak için (Emre)
 
-### Altyapı
-- Next.js 16 (App Router) + TypeScript + Tailwind 4 kurulumu
-- PostgreSQL + Prisma 7, `@prisma/adapter-pg` ile bağlantı
-- Auth.js v5: e-posta/şifre girişi, JWT oturum, bcrypt hash
-- Rol bazlı erişim koruması (`src/proxy.ts`) — `/yonetim` sadece ADMIN,
-  `/hesabim` giriş yapmış kullanıcı
-- S3 uyumlu depolama katmanı: presigned upload/download, dosya tipi ve boyut
-  sınırları (`src/lib/storage.ts`) — *bucket bilgileri girilince aktif olur*
-- Sipariş numarası üreteci (`YI-2026-0001`)
+### 1. Kod
 
-### Veri modeli (`prisma/schema.prisma`)
-- Kullanıcı + kurumsal profil (ünvan, vergi dairesi/no, e-fatura etiketi)
-- Adresler (fatura / teslimat)
-- Ürün + esnek seçenek yapısı: `Option` / `OptionValue` / `ProductOption`
-- Adet kademeli fiyat: `PriceTier`
-- Yüklenen dosyalar: tasarım, proof, dekont, şablon, örnek
-- Sepet ve sepet kalemleri
-- Sipariş + kalemler + durum geçmişi (`OrderEvent`)
-- Baskı öncesi onay döngüsü (`Proof`, versiyonlu)
-- Ödeme (`Payment` — Moka alanları hazır) ve havale bildirimi
-  (`BankTransferNotice`)
-- Kargo (`Shipment`), teklif talepleri (`QuoteRequest`)
-- İndirilebilir dosyalar (`DownloadableFile`) ve site ayarları (`Setting`)
+Çalışma, her biri bir öncekinin üstüne kurulu dallar halinde ilerledi. En son
+dal hepsini içerir; `main`'e tek seferde alınabilir:
 
-### Fiyat motoru (`src/lib/pricing.ts`)
-Kodda sabit fiyat yok — Mustafa Bey'in kararı gereği her şey panelden giriliyor.
-- Birim fiyat = adet kademesi fiyatı + seçilen seçeneklerin adet başına farkı
-- Sipariş başına sabit kalıp/kurulum bedeli ayrı toplanıyor
-- Müşteriye özel indirim yüzdesi desteği (cari çalışılan kurumsal hesaplar)
-- KDV en sonda, kargo dahil matrah üzerinden
-- Tüm hesap kuruş cinsinden tam sayıyla (`src/lib/money.ts`) — kayan nokta
-  hatası fiyat × adet çarpımında gözle görülür tutara dönüşüyordu
+```
+claude/faz1-marka-seo-eposta → claude/faz2-siparis-akisi → claude/faz2b-teklif-gorsel
+→ claude/faz3-seo-sayfalari → claude/teklif-siparis → claude/onay-hatirlatma
+→ claude/onay-ikinci-hatirlatma → claude/onay-hatirlatma-ayar
+→ claude/ana-sayfa-revizyon → claude/durum-lint   (en güncel)
+```
 
-### Admin paneli (`/yonetim`)
+Yeni paket eklendi (`nodemailer`): yayın ortamında `pnpm install`.
 
-Kural: **satışı ve siteyi etkileyen her veri panelden yönetilir**, kodda sabit
-ürün/fiyat/metin yok.
+### 2. Veritabanı — `sql/` klasörü, bu sırayla
 
-| Ekran | Durum |
+| Dosya | Ne yapar |
 |---|---|
-| Genel bakış | Açık sipariş / onay bekleyen / üretimde / yeni teklif sayaçları, boş fiyat uyarısı, son siparişler |
-| **Fiyatlar** | Adet kademeleri (ekle/sil/düzenle) + seçenek fiyat farkları, canlı örnek toplam, toplu kaydet |
-| **Ürünler** | Tam CRUD: ad, adres, tip, kanca, ölçü, min adet ve artış, açıklama, sıra, satışta/pasif, seçenek bağlama (zorunlu/opsiyonel) |
-| **Seçenekler** | Grup ve değer CRUD: ip genişliği, baskı yüzü, baskı tekniği, aksesuar, yaka poşeti — hepsi eklenip çıkarılabilir |
-| **İçerik** | SSS, yasal metinler (mesafeli satış / KVKK / iade / gizlilik), indirilebilir şablon ve örnek dosyalar (yükleme dahil) |
-| Siparişler | Durum filtresi, sipariş no / firma / kişi araması |
-| Sipariş detayı | Kalemler ve seçenek dökümü, tutar özeti, proof geçmişi, havale bildirimleri, durum zaman çizgisi, iç not |
-| Teklif talepleri | Liste |
-| **Müşteriler** | Cari işareti, özel indirim oranı, hesap tipi ve yönetici yetkisi düzenlenebilir |
-| **Ayarlar** | KDV, min adet, üretim ve proof süreleri, kargo firması, **kargo ücret kademeleri**, **havale hesapları (IBAN)**, Moka açık/kapalı ve taksit, şirket ve iletişim bilgileri |
+| `2026-12-07_faz1.sql` | İletişim / bildirim ayarları, çerez politikası sayfası taslağı |
+| `2026-12-07_faz3_acilis_sayfalari.sql` | `LandingPage` tablosu + 5 taslak açılış sayfası |
+| `2026-12-07_faz3_analitik.sql` | GA4 / Google Ads ayar alanları |
+| `2026-12-07_faz3_sepet_hatirlatma.sql` | Sepet hatırlatma kolonları + ayarları |
+| `2026-12-07_onay_hatirlatma.sql` | `Proof.reminderSentAt` |
+| `2026-12-07_onay_hatirlatma_ayari.sql` | İkinci onay hatırlatması aralık ayarı |
+| `2026-12-07_onay_ikinci_hatirlatma.sql` | `Proof.reminderCount` (yukarıdakinden sonra) |
+| `2026-12-07_teklif_siparis.sql` | `QuoteRequest.orderId` (teklif ↔ sipariş) |
 
-Son yöneticinin yetkisi kaldırılamıyor ve siparişi olan ürün silinemiyor —
-panelden kendini kilitleme ya da sipariş geçmişini bozma ihtimali kapalı.
+- Hepsi tekrar çalıştırılabilir; var olan veriye dokunmaz.
+- Tablo/kolon değişiklikleri `prisma/migrations/` altında da var ve
+  `pnpm build:deploy` ile otomatik uygulanır. Migration'lar `IF NOT EXISTS`
+  ile yazıldı: SQL elle çalıştırılmış olsa da deploy hata vermez.
+- **Ayar satırları ve açılış sayfası taslakları yalnızca bu SQL dosyalarında
+  (ve `pnpm db:seed`'de) var**; migration bunları eklemez. Çalıştırılmazsa ilgili
+  alanlar panelde görünmez (sistem varsayılanlarla çalışmaya devam eder).
 
-### Ürün konfigüratörü (`/urun/[slug]`)
-- Solda seçenek formu, sağda canlı önizleme ve fiyat özeti
-- Seçeneklerde adet başına fark rozeti (`+₺3,50` gibi)
-- Adet kısayolları kademe sınırlarından üretiliyor; kademe değişince birim
-  fiyatta turuncu flaş
-- Bir üst kademeye çıkınca birim fiyatın yüzde kaç düşeceğini söyleyen teşvik
-- Dosya yükleme: PDF / AI / EPS / PSD / PNG / JPG / TIFF, 100 MB'a kadar
-- PNG ve JPEG'de piksel ölçüsü ve DPI dosya başlığından okunuyor; düşük
-  çözünürlükte uyarı çıkıyor ama sipariş engellenmiyor
-- Okunamayan tiplerde "üretim öncesi biz kontrol edeceğiz" deniyor — yanlışlıkla
-  "hatalı" damgası vurulmuyor
-- Canlı önizleme: yaka ipinde tasarım 90° çevrilip iki şeride uygulanıyor,
-  şerit kalınlığı seçilen ip genişliğiyle değişiyor, tek/çift kanca farkı
-  çizimde görünüyor; kartta doğru en-boy oranı ve yaka poşeti seçilirse poşet
-- Fiyat girilmemiş ya da teklife ayrılmış kademede tutar gösterilmiyor, teklif
-  formuna yönlendiriliyor
+### 3. Ortam değişkenleri (yeni olanlar)
 
-### Dosya depolama
-S3 bilgileri girilene kadar yüklemeler proje içindeki `.data/uploads` klasörüne
-yazılıyor; `.env` doldurulduğu anda aynı anahtarlarla S3'e geçiyor. Müşteri
-tasarımları herkese açık değil — `/api/dosya` rotası sahibi ve yönetici dışında
-403 döndürüyor.
+| Değişken | Not |
+|---|---|
+| `NEXT_PUBLIC_SITE_URL` | `https://logoluyakaipi.com` — sitemap, e-posta bağlantıları |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` | Boşsa e-posta gitmez, sadece loglanır |
+| `MAIL_FROM` | Alan adında SPF/DKIM kaydı olan adres |
+| `MAIL_ADMIN_TO` | İsteğe bağlı; panelde bildirim adresi boşsa |
+| `CRON_SECRET` | Günlük görev (`/api/cron/gunluk`) için; boşsa görev çalışmaz |
+| `S3_PUBLIC_BASE_URL` | **Boş bırakın** (bucket private; doluysa ürün görselleri açılmaz) |
 
-### Site (müşteri tarafı)
-- Ana sayfa: ürün kartları (fiyat girilmişse "birim ₺X'den", girilmemişse
-  "Teklif alın"), nasıl çalışır, şablon indirmeleri, kurumsal bant, SSS
-- Ürün sayfası: konfigüratör
-- `/teklif`: teklif formu, panele düşüyor
-- `/[slug]`: panelden yönetilen yasal metinler; içeriği boş sayfa yayınlanamıyor
+Supabase bucket'ında tarayıcıdan `PUT`'a izin veren CORS ayarı gerekli — büyük
+tasarım dosyaları doğrudan depoya yükleniyor. Ayrıntı: YAYIN.md.
 
-### Sipariş durum akışı (`src/lib/order-status.ts`)
+### 4. Panelden girilecekler
+
+- **Fiyatlar** — kademeler ve seçenek farkları (girilene kadar site "Teklif alın" der,
+  ana sayfadaki fiyat bölümü görünmez)
+- **Ayarlar** — şirket bilgileri, iletişim e-postası/telefonu, bildirim e-postası,
+  havale hesapları, kargo firması ve ücretleri, üretim süresi, GA4 kimliği,
+  sepet hatırlatma (varsayılan kapalı)
+- **İçerik** — mesafeli satış, KVKK, iade, gizlilik, çerez politikası metinleri; SSS
+- **Açılış Sayfaları** — 5 taslak sayfanın metnini okuyup "Yayında" işaretleyin
+- **Ürünler** — gerçek üretim fotoğrafları
+- Sitenin kendi logosu gelince `public/site-logo.png` (gelene kadar yazı logosu)
+
+---
+
+## Neler hazır
+
+### Marka ve SEO
+- "Logolu Yaka İpi" markası; ECR logosu footer'da işletmeci imzası olarak
+- `sitemap.xml`, `robots.txt`, canonical, Open Graph; Organization, Product,
+  FAQPage, BreadcrumbList yapılandırılmış verisi
+- **Açılış sayfaları** (`/yaka-ipi-fiyatlari` gibi) panelden yönetiliyor; fiyat
+  tablosu, ürünler ve minimum adet canlı veriden. Düzenleyicide Google sonuç
+  önizlemesi ve karakter sayacı
+- Ana sayfa H1'i anahtar kelimeyi taşıyor; ana sayfada canlı **fiyat bölümü**
+- 404 sayfası ("Bu ip düğüm olmuş")
+
+### Hesap ve e-posta
+- Kayıt, giriş, **şifremi unuttum** (60 dk tek kullanımlık bağlantı)
+- SMTP ile e-postalar: hoş geldin, sipariş alındı (müşteri + yönetici), durum
+  değişikliği, havale bildirimi/red, baskı onay görseli, onay/revizyon (yöneticiye),
+  kargo (takip bilgisiyle), teklif talebi (iki tarafa), teklif e-postası
+- E-postalar sayfa yanıtından sonra gönderilir; SMTP yavaş/kapalıysa akış durmaz
+
+### Sipariş akışı — baştan sona site içinde
+```
+Sepet → Sipariş (havale) → Havale bildirimi (+dekont) → Yönetici onayı
+→ Onay görseli (sürümlü) → Müşteri onay / revizyon → Üretim → Kargo (takip no)
+```
+- Tutarlar her zaman sunucuda kuruş cinsinden yeniden hesaplanır
+- Durum geçişleri tek yerde (`src/lib/order-workflow.ts`); "Onay görseli
+  gönderildi" ve "Kargoda" elle menüde yok, kendi bölümlerinden yapılır
+- Genel Bakış'ta **Sıradaki işler**: bizden adım bekleyen siparişler
+
+### Teklifler
+- Durum sekmeleri, arama, iç not, WhatsApp/telefon/e-posta bağlantıları
+- Panelden **teklif e-postası** (şablonlu; gönderilen metin nota kaydedilir)
+- **Teklifi siparişe çevir**: kalemler, seçenekler, pazarlıklı fiyat, kargo,
+  adres. Talep eden kayıtlı değilse hesap açılır, 7 gün geçerli "şifreni belirle"
+  bağlantısı gider. Teklif siparişe bağlanır, iki kez çevrilemez
+
+### Hatırlatmalar — günlük görev (`/api/cron/gunluk`, her gün 10:00 TSİ)
+- **Baskı onayı:** son gün geçince müşteriye 1. hatırlatma; panelde ayarlanan gün
+  kadar sonra (varsayılan 2, 0 = gönderme) son hatırlatma. Yöneticiye günlük liste
+- **Terk edilen sepet:** panelden açılırsa; tek hatırlatma, ret bağlantılı
+  (List-Unsubscribe dahil), varsayılan kapalı
+
+### Ürün, içerik, dosya
+- Ürün görselleri (yükle / sırala / açıklama); ürün sayfasında galeri, kartta kapak;
+  fotoğrafı olmayan karta gerektiğinde ürünün teknik çizimi
+- Dosyalar tarayıcıdan **doğrudan S3'e** (100 MB'a kadar, ilerleme yüzdesi);
+  olmazsa sunucu üzerinden yüklemeye düşer. S3 yoksa yerel disk
+
+### Analitik ve çerez
+- GA4 / Google Ads kimliği panelden; etiket yalnızca çerez onayıyla yüklenir
+- Olaylar: `view_item`, `add_to_cart`, `begin_checkout`, `purchase`,
+  `generate_lead`, `sign_up`
+- Çerez bandı; footer'da "Çerez tercihleri"; rıza geri alınınca Google çerezleri silinir
+
+### Yönetim paneli
+| Ekran | Öne çıkanlar |
+|---|---|
+| Genel bakış | Sayaçlar, sıradaki işler, boş fiyat uyarısı |
+| Siparişler / detay | Havale onayı, onay görseli gönderme, kargo, teslimat adresi, durum geçmişi |
+| Fiyatlar, Ürünler, Seçenekler | Kademe ve seçenek fiyatları, ürün görselleri |
+| İçerik | SSS, yasal metinler, şablon dosyaları |
+| Açılış Sayfaları | SEO sayfaları (yeni) |
+| Teklif Talepleri | Durum, not, teklif e-postası, siparişe çevirme |
+| Müşteriler | Arama, cari, özel indirim, yetki |
+| Ayarlar | KDV, üretim/onay süreleri, kargo, havale hesapları, iletişim, bildirimler, analitik, sepet hatırlatma |
+
+---
+
+## Sipariş durum akışı (`src/lib/order-status.ts`)
+
 ```
 AWAITING_PAYMENT → PAYMENT_RECEIVED → PROOF_PENDING → PROOF_SENT
    → (REVISION_REQUESTED ⇄ PROOF_SENT) → PROOF_APPROVED
    → IN_PRODUCTION → SHIPPED → DELIVERED
 ```
-`ON_HOLD` ve `CANCELLED` akışın dışında. Geçişler `NEXT_STATUSES` ile sınırlı —
-yanlış sıradaki geçiş üretimi karıştırır. Her geçiş `OrderEvent` olarak
-kaydediliyor; `isPublic` ile müşteriye görünüp görünmeyeceği seçiliyor.
 
-### Tasarım dili
-"Atölye hassasiyeti" konsepti (`src/app/globals.css`):
-- Kırık beyaz zemin `#F7F5F1`, koyu petrol `#1A2E35`, kiremit-turuncu CTA
-  `#E8542F`, adaçayı durum rengi `#3E7C6F`, bej çizgi `#D8D2C7`
-- Space Grotesk (başlık + ölçü/fiyat, tabular rakam) + Inter (metin/form)
-- Gölgesiz, 1 px çizgili paneller; radius 6 px
-- `.spec` sınıfı: ölçü ve tutarlar hizalı rakamla
-
-### Ölçü birimi
-Veritabanında her ölçü **milimetre** saklanıyor; gösterim birimi ürün tipine
-göre `src/lib/measure.ts` içinde belirleniyor:
-- Yaka ipi → boy santimetre (tek kanca 900 mm = **90 cm**, çift kanca 920 mm = **92 cm**)
-- Kart → milimetre (PVC 90 × 130 mm, ofset 100 × 140 mm)
-
-İp genişliği boydan bağımsız bir seçenek (10 / 15 / 20 / 25 mm).
-
-### Doğrulanan
-- Admin girişi çalışıyor
-- Fiyat panelinde tutar girip kaydettim, veritabanına doğru yazıldı
-- Fiyat girilince "teklife yönlendir" işaretinin otomatik kalktığı doğrulandı
-  (ilk halinde kalıyordu; tutar girilse bile fiyat sitede görünmeyecekti — düzeltildi)
-- Ana sayfada yaka ipleri cm, kartlar mm gösteriyor
-- Konfigüratörde 50 adet × ₺28,50 → KDV ₺285,00 → toplam ₺1.710,00 hesabı doğru;
-  101 adete çıkınca kademe ₺24,00'e düşüp toplam ₺2.908,80 oluyor
-- Tasarım dosyası yüklendi: 900 × 20 px PNG ölçüsü başlıktan okundu, dosya diske
-  yazıldı, önizlemede iki şeride de uygulandı (ilk denemede SVG dönüşümündeki
-  fazladan yansıtma yüzünden görünmüyordu — düzeltildi)
-- İp genişliği 25 mm seçilince önizlemedeki şerit kalınlaşıyor
-- Ofset kartta yaka poşeti seçeneği çıkıyor, PVC kartta çıkmıyor
-- Fiyatı olmayan üründe konfigüratör tutar göstermeyip teklif formuna yönlendiriyor
-- `pnpm build` ve `tsc --noEmit` temiz, tarayıcı konsolu hatasız
-
-> Doğrulama sırasında girilen örnek fiyatlar sonradan **temizlendi**. Şu an hiçbir
-> kademede fiyat yok; site bilinçli olarak "Teklif alın" gösteriyor. Gerçek
-> fiyatlar panelden girilecek.
+`ON_HOLD` ve `CANCELLED` akışın dışında. Her geçiş `OrderEvent` olarak kaydedilir;
+`isPublic` ile müşteriye görünüp görünmeyeceği (ve e-posta gidip gitmeyeceği) seçilir.
 
 ---
 
-## Kalanlar
+## Kalanlar ve bekleyen kararlar
 
-### 1. Sepet ve ödeme
-- Sepet ekranı ve sipariş özeti
-- Adres seçimi / ekleme
-- Mesafeli satış sözleşmesi onayı
-- **Moka entegrasyonu** — hesap bilgileri gelince (`.env` alanları hazır)
-- Havale/EFT akışı: sipariş ver → dekont bildir → muhasebe onayı
-
-### 2. Baskı öncesi onay (proof) arayüzü
-- Admin: onay görseli yükle, müşteriye gönder
-- Müşteri: onayla / revizyon iste
-- Onay gelmezse süre aşımı (ayarlardaki `proof_expiry_days`)
-
-### 3. Müşteri paneli
-- Sipariş detayı ve durum çizgisi
-- **"Aynı siparişi tekrarla"** — kurumsal müşteri için en değerli buton
-- Adres ve firma bilgisi yönetimi
-
-### 4. Site içeriği (panel hazır, içerik bekleniyor)
-- Gerçek üretim fotoğrafları — panele ürün görseli yükleme ekranı eklenecek
-- Şablon ve örnek dosyalar: panelden yüklenebiliyor, dosyaların kendisi bekleniyor
-- Kademeli fiyat tablosu (fiyatlar girilince otomatik dolar)
-- Referans logoları
-
-### 5. Yasal
-Sayfa taslakları panelde hazır (mesafeli satış, KVKK, iade, gizlilik);
-metinler girilip yayına alınacak. Çerez bildirimi henüz yok.
-
-### 6. Operasyon
-- E-posta bildirimleri (sipariş alındı, onay bekliyor, kargoya verildi)
-- E-fatura entegrasyonu (sağlayıcı seçilince)
-- S3/R2 bucket bilgileri (`.env`) — girilene kadar yüklemeler yerel diskte
-- Domain + hosting, üretim ortamı deploy
-
----
-
-## Bekleyen cevaplar
-
-Artık bunların **hiçbiri kod değişikliği gerektirmiyor** — hepsi panelden
-giriliyor. Cevap geldiğinde yapılacak iş sadece veri girişi:
-
-| Konu | Nereden girilir |
+| Konu | Bekleyen |
 |---|---|
-| Adet kademeleri ve birim fiyatlar | Yönetim › Fiyatlar |
-| Tek/çift kanca, tek/çift yüz fiyat farkı | Yönetim › Fiyatlar (seçenek farkları) |
-| Hangi ip genişlikleri satılacak | Yönetim › Seçenekler › İp Genişliği |
-| Sublimasyon / serigrafi | Yönetim › Seçenekler › Baskı Tekniği |
-| Aksesuar listesi ve ücretleri | Yönetim › Seçenekler › Aksesuar |
-| Yaka poşeti ücreti | Yönetim › Seçenekler › Yaka Poşeti |
-| Üretim süresi, ekspres, revizyon hakkı | Yönetim › Ayarlar |
-| Kargo firması ve ücret kademeleri | Yönetim › Ayarlar |
-| Havale hesapları (IBAN) | Yönetim › Ayarlar |
-| Şirket ünvanı, vergi, adres, WhatsApp | Yönetim › Ayarlar |
-| Yasal metinler | Yönetim › İçerik › Yasal Metinler |
-| SSS | Yönetim › İçerik › Sık Sorulan Sorular |
-| Şablon ve örnek dosyalar | Yönetim › İçerik › Şablon & Örnek Dosyalar |
-| Yeni ürün / ölçü değişikliği | Yönetim › Ürünler |
+| Online ödeme (Moka) | Hesap bilgileri. Veri modeli hazır (`Payment`); havale akışı bozulmadan eklenecek |
+| E-fatura | Sağlayıcı seçimi (Paraşüt / Logo / …) |
+| Tekliften açılan siparişte mesafeli satış onayı | Bireysel müşteri ilk girişte onaylasın mı? (hukuk) |
+| Sepet hatırlatma — bireysel müşteriler | 6563 kapsamında onay gerekip gerekmediği (hukuk) |
+| Fuar açılış sayfası | "Etkinlikten en az iki hafta önce sipariş verin" önerisi gerçek süreyle uyumlu mu? |
+| BRIEF'teki açık sorular | Aksesuar listesi, yaka poşeti ücreti, ekspres üretim, numune vb. — hepsi panelden girilir, kod gerekmez |
 
-Veri girilene kadar site o alanı **hiç göstermiyor**: fiyat yoksa "Teklif alın",
-üretim süresi yoksa teslim vaadi yok, yasal metin boşsa sayfa yayınlanmıyor.
-Eksik veriyle yanlış bilgi vermektense sessiz kalmak doğru.
+---
+
+## Teknik notlar
+
+- **Doğrulama:** her iş yerel PostgreSQL + sahte SMTP alıcısı + Playwright ile
+  uçtan uca denendi; `pnpm build`, `pnpm typecheck` ve `pnpm lint` temiz.
+- **Otomatik test yok.** Fiyat motoru (`src/lib/pricing.ts`) ve sepet
+  hesaplaması (`src/lib/cart.ts`) için birim testi yazılması öneriliyor.
+- `src/proxy.ts` üretimde güvenli (`__Secure-`) oturum çerezi bekliyor; site
+  `http://` üzerinden `next start` ile açılırsa giriş yapılmış sayfalar girişe
+  döner. HTTPS arkasında (Vercel) sorun yok; yerelde `pnpm dev` kullanın.
+- İstek sınırlama (rate limit) ve bot koruması yok; giriş, kayıt ve teklif formu
+  için eklenmesi öneriliyor.
