@@ -304,3 +304,40 @@ test("CSV: Excel için noktalı virgül, BOM, virgüllü ondalık, formül korum
     'Ad;Tutar\r\n"Acme; ""A.Ş.""";1250,5\r\n\'=HYPERLINK(1);-3\r\n',
   );
 });
+
+test("sepet hatırlatma: gönderilemeyenler ve iptaller sayılmaz, satış yalnızca ödenenler", async () => {
+  const { summarizeReminders } = await import("./reports");
+  const paidAt = new Date("2026-12-03");
+  const result = summarizeReminders([
+    {
+      delivered: true,
+      cartTotal: "1200.00",
+      clickedAt: paidAt,
+      order: { grandTotal: "1200.00", paidAt, status: "PAYMENT_RECEIVED" },
+    },
+    {
+      delivered: true,
+      cartTotal: "600.00",
+      clickedAt: null,
+      order: { grandTotal: "600.00", paidAt: null, status: "AWAITING_PAYMENT" },
+    },
+    {
+      delivered: true,
+      cartTotal: "300.00",
+      clickedAt: paidAt,
+      order: { grandTotal: "300.00", paidAt, status: "CANCELLED" },
+    },
+    { delivered: true, cartTotal: null, clickedAt: null, order: null },
+    { delivered: false, cartTotal: "999.00", clickedAt: null, order: null },
+  ]);
+  assert.deepEqual(result, {
+    sent: 4,
+    failed: 1,
+    cartValue: 210000,
+    clicked: 2,
+    ordered: 2,
+    paid: 1,
+    recovered: 120000,
+    conversionRate: 50,
+  });
+});

@@ -1,16 +1,30 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 
 import { getCurrentUser } from "@/lib/auth";
 import { getPricedCart } from "@/lib/cart";
 import { formatKurus } from "@/lib/money";
+import { markReminderClicked } from "@/lib/cart-reminders";
 import { CartItemRow } from "./_components/cart-item-row";
 
 export const metadata = { title: "Sepet" };
 
-export default async function CartPage() {
+export default async function CartPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ h?: string }>;
+}) {
+  // ?h=… : sepet hatırlatma e-postasındaki bağlantı (bkz. cart-reminders.ts)
+  const { h: reminderId } = await searchParams;
   const user = await getCurrentUser();
-  if (!user) redirect("/giris?devam=/sepet");
+  if (!user) {
+    // Girişten sonra hatırlatma kimliğiyle dönülsün ki dönüş sayılsın
+    const back = reminderId ? `/sepet?h=${encodeURIComponent(reminderId)}` : "/sepet";
+    redirect(`/giris?devam=${encodeURIComponent(back)}`);
+  }
+
+  if (reminderId) after(() => markReminderClicked(reminderId, user.id));
 
   const cart = await getPricedCart(user.id);
 

@@ -49,6 +49,7 @@ model User {
   orders    Order[]
   cart      Cart?
   uploads   Upload[]
+  cartReminders CartReminder[]
   accounts  Account[]
   sessions  Session[]
 
@@ -350,6 +351,32 @@ model CartItem {
   @@index([cartId])
 }
 
+/// Gönderilen her terk edilen sepet hatırlatması. Raporlardaki "hatırlatma
+/// kaç satış getirdi" sorusunun cevabı: hatırlatmadan sonraki 7 gün içinde
+/// verilen ilk sipariş o hatırlatmaya bağlanır (orderId).
+model CartReminder {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  sentAt    DateTime @default(now())
+  /// E-posta sunucusu kabul etti mi
+  delivered Boolean  @default(false)
+  itemCount Int
+  /// Gönderim anındaki sepet tutarı, KDV dahil (fiyatlanamayan kalemler hariç)
+  cartTotal Decimal? @db.Decimal(12, 2)
+
+  /// Müşteri e-postadaki bağlantıyla, kendi hesabıyla sepetine döndü
+  clickedAt DateTime?
+
+  orderId     String?   @unique
+  order       Order?    @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  convertedAt DateTime?
+
+  @@index([sentAt])
+  @@index([userId, sentAt])
+}
+
 // -------------------------------------------------------------------- sipariş
 
 enum OrderStatus {
@@ -433,6 +460,8 @@ model Order {
   transferNote BankTransferNotice[]
   /// Teklif talebinden oluşturulduysa
   quote        QuoteRequest?
+  /// Terk edilen sepet hatırlatmasından sonra verildiyse o hatırlatma
+  cartReminder CartReminder?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

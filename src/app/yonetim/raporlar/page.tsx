@@ -313,6 +313,54 @@ export default async function ReportsPage({
         </section>
       </div>
 
+      {/* sepet hatırlatma */}
+      <section className="panel overflow-hidden">
+        <h2 className="border-line border-b px-4 py-3 text-base font-semibold">
+          Sepet hatırlatma
+        </h2>
+        {report.reminders.sent + report.reminders.failed === 0 ? (
+          <p className="text-ink-muted px-4 py-8 text-center text-sm">
+            Bu dönemde hatırlatma gönderilmedi.{" "}
+            <Link href="/yonetim/ayarlar" className="text-flame-600 underline">
+              Ayarlar › Sepet hatırlatma
+            </Link>
+          </p>
+        ) : (
+          <>
+            <div className="grid gap-4 px-4 py-4 sm:grid-cols-2 lg:grid-cols-4">
+              <Figure
+                label="Gönderilen"
+                value={String(report.reminders.sent)}
+                hint={`Hatırlatılan sepetler: ${formatKurus(report.reminders.cartValue)}`}
+              />
+              <Figure
+                label="Sepetine dönen"
+                value={String(report.reminders.clicked)}
+                hint="E-postadaki bağlantıyla, kendi hesabıyla"
+              />
+              <Figure
+                label="Siparişe dönen"
+                value={String(report.reminders.ordered)}
+                hint={`Dönüşüm ${pct(report.reminders.conversionRate)} · 7 gün içinde`}
+              />
+              <Figure
+                label="Kazanılan satış"
+                value={formatKurus(report.reminders.recovered)}
+                hint={`${report.reminders.paid} siparişin ödemesi alındı`}
+              />
+            </div>
+            <p className="text-ink-muted border-line-soft border-t px-4 py-3 text-xs">
+              Dönemde gönderilen hatırlatmalar, bugünkü sonuçlarıyla.
+              Hatırlatmadan sonraki 7 gün içinde verilen ilk sipariş
+              hatırlatmaya yazılır; müşteri hatırlatma olmadan da dönecek
+              olabilirdi, bu yüzden üst sınır olarak okuyun.
+              {report.reminders.failed > 0 &&
+                ` ${report.reminders.failed} e-posta gönderilemedi (sayılara dahil değil).`}
+            </p>
+          </>
+        )}
+      </section>
+
       {/* operasyon */}
       <section className="panel overflow-hidden">
         <h2 className="border-line border-b px-4 py-3 text-base font-semibold">

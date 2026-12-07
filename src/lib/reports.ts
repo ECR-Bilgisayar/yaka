@@ -492,6 +492,41 @@ export function summarizeQuotes(rows: QuoteRow[]) {
   };
 }
 
+// -------------------------------------------------------- sepet hatırlatma
+
+export type ReminderRow = {
+  delivered: boolean;
+  cartTotal: Money;
+  clickedAt: Date | null;
+  /** Hatırlatmaya bağlanan sipariş; ödemesi alınmadıysa paidAt boş */
+  order: { grandTotal: Money; paidAt: Date | null; status: string } | null;
+};
+
+/**
+ * Dönemde gönderilen hatırlatmalar ve sonuçları. "Kazanılan satış" yalnızca
+ * ödemesi alınmış, iptal edilmemiş siparişler; ödeme bekleyenler ayrı sayılır.
+ */
+export function summarizeReminders(rows: ReminderRow[]) {
+  const delivered = rows.filter((row) => row.delivered);
+  const ordered = delivered.filter(
+    (row) => row.order && row.order.status !== "CANCELLED",
+  );
+  const paid = ordered.filter((row) => row.order!.paidAt);
+  return {
+    sent: delivered.length,
+    failed: rows.length - delivered.length,
+    cartValue: delivered.reduce((sum, row) => sum + toKurus(row.cartTotal), 0),
+    clicked: delivered.filter((row) => row.clickedAt).length,
+    ordered: ordered.length,
+    paid: paid.length,
+    recovered: paid.reduce(
+      (sum, row) => sum + toKurus(row.order!.grandTotal),
+      0,
+    ),
+    conversionRate: share(ordered.length, delivered.length),
+  };
+}
+
 // --------------------------------------------------------------- operasyon
 
 export type FulfilmentRow = {

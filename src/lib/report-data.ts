@@ -5,6 +5,7 @@ import {
   summarizeFulfilment,
   summarizeProofs,
   summarizeQuotes,
+  summarizeReminders,
   summarizeSales,
   type Period,
   type SaleRow,
@@ -94,6 +95,7 @@ export async function loadReport(period: Period) {
     quotes,
     delivered,
     proofOrders,
+    reminders,
   ] = await Promise.all([
     loadSales(period),
     prisma.order.aggregate({
@@ -149,6 +151,16 @@ export async function loadReport(period: Period) {
         },
       },
     }),
+    // Dönemde gönderilen sepet hatırlatmaları ve sonuçları
+    prisma.cartReminder.findMany({
+      where: { sentAt: { gte: period.start, lt: period.end } },
+      select: {
+        delivered: true,
+        cartTotal: true,
+        clickedAt: true,
+        order: { select: { grandTotal: true, paidAt: true, status: true } },
+      },
+    }),
   ]);
 
   const summary = summarizeSales(sales, period);
@@ -198,6 +210,7 @@ export async function loadReport(period: Period) {
       delivered.map((order) => ({ ...order, deliveredAt: order.deliveredAt! })),
     ),
     proofs: summarizeProofs(proofOrders),
+    reminders: summarizeReminders(reminders),
   };
 }
 

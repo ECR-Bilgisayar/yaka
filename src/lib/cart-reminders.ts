@@ -1,7 +1,10 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
+import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { sendMail } from "@/lib/mail";
+import { getPricedCart } from "@/lib/cart";
+import { toLira } from "@/lib/money";
 import { loadSettings, readBoolean, readNumber } from "@/lib/settings";
 
 /**
@@ -17,6 +20,10 @@ import { loadSettings, readBoolean, readNumber } from "@/lib/settings";
  *   - Müşteri son dokunuştan sonra sipariş verdiyse gönderilmez.
  *   - Hatırlatmalardan çıkan (remindersOptOut) müşteriye gönderilmez.
  *
+ * Her gönderim CartReminder olarak kaydedilir; e-postadaki bağlantı
+ * hatırlatmayı tanır (dönüş) ve sonraki 7 gün içinde verilen ilk sipariş
+ * hatırlatmaya bağlanır (Raporlar › Sepet hatırlatma).
+ *
  * 6563 sayılı Kanun: tacir/esnafa önceden onay gerekmez ama her iletide ret
  * imkânı şart — e-postada tek tıkla çıkma bağlantısı var.
  */
@@ -25,6 +32,8 @@ const DEFAULT_DELAY_HOURS = 3;
 const MAX_AGE_HOURS = 72;
 /** Tek çalıştırmada gönderilecek en fazla e-posta — SMTP'yi boğmasın */
 const BATCH_LIMIT = 50;
+/** Hatırlatmadan sonra bu kadar gün içinde verilen sipariş hatırlatmaya yazılır */
+export const ATTRIBUTION_DAYS = 7;
 
 // ---------------------------------------------------------------- ret jetonu
 
@@ -123,6 +132,16 @@ export async function sendCartReminders(now = new Date()): Promise<ReminderRun> 
     // Önce işaretle: e-posta gitse de gitmese de aynı sepete tekrar denenmesin
     await prisma.cart.update({ where: { id: cart.id }, data: { reminderSentAt: now } });
 
+    // Sepet tutarı raporda "hatırlatılan sepetler" olarak görünür;
+    // hesaplanamazsa hatırlatma yine gider
+    const cartTotal = await getPricedCart(cart.user.id)
+      .then((priced) => (priced.grandTotal > 0 ? toLira(priced.grandTotal) : null))
+      .catch(() => null);
+    const reminder = await prisma.cartReminder.create({
+      data: { userId: cart.user.id, sentAt: now, itemCount: cart.items.length, cartTotal },
+      select: { id: true },
+    });
+
     const ok = await sendMail({
       to: cart.user.email,
       subject: "Sepetinizde ürünler bekliyor",
@@ -135,13 +154,59 @@ export async function sendCartReminders(now = new Date()): Promise<ReminderRun> 
         item.product.name,
         `${item.quantity.toLocaleString("tr-TR")} adet`,
       ]),
-      action: { label: "Sepetime dön", href: "/sepet" },
+      action: { label: "Sepetime dön", href: `/sepet?h=${reminder.id}` },
       unsubscribe: unsubscribeLinks(cart.user.id),
     });
 
-    if (ok) sent += 1;
-    else skipped += 1;
+    if (ok) {
+      sent += 1;
+      await prisma.cartReminder.update({ where: { id: reminder.id }, data: { delivered: true } });
+    } else {
+      skipped += 1;
+    }
   }
 
   return { enabled: true, candidates, sent, skipped };
+}
+
+// ------------------------------------------------------------- sonuç kaydı
+
+/**
+ * Müşteri e-postadaki bağlantıyla sepetine döndü. Yalnızca hatırlatmanın
+ * sahibi oturum açmışken sayılır: kurumsal e-posta tarayıcılarının
+ * bağlantıları önceden açması dönüş sayısını şişirmesin.
+ */
+export async function markReminderClicked(reminderId: string, userId: string) {
+  await prisma.cartReminder.updateMany({
+    where: { id: reminderId, userId, clickedAt: null },
+    data: { clickedAt: new Date() },
+  });
+}
+
+/**
+ * Siparişi, müşterinin son ATTRIBUTION_DAYS gün içinde aldığı ve henüz
+ * siparişe bağlanmamış en son hatırlatmasına bağlar. Sipariş oluşturma
+ * işleminin içinde çağrılır.
+ */
+export async function attributeOrderToReminder(
+  tx: Prisma.TransactionClient,
+  input: { userId: string; orderId: string; now?: Date },
+) {
+  const now = input.now ?? new Date();
+  const reminder = await tx.cartReminder.findFirst({
+    where: {
+      userId: input.userId,
+      orderId: null,
+      delivered: true,
+      sentAt: { gte: new Date(now.getTime() - ATTRIBUTION_DAYS * 86_400_000), lte: now },
+    },
+    orderBy: { sentAt: "desc" },
+    select: { id: true },
+  });
+  if (!reminder) return null;
+  await tx.cartReminder.update({
+    where: { id: reminder.id },
+    data: { orderId: input.orderId, convertedAt: now },
+  });
+  return reminder.id;
 }

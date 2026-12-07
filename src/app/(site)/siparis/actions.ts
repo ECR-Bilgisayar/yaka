@@ -12,6 +12,7 @@ import { toLira } from "@/lib/money";
 import { loadSettings, readBoolean } from "@/lib/settings";
 import { notifyOrderPlaced } from "@/lib/notifications";
 import { currentTerms } from "@/lib/terms";
+import { attributeOrderToReminder } from "@/lib/cart-reminders";
 
 export type CheckoutState = { error?: string; orderNumber?: string };
 
@@ -118,6 +119,9 @@ export async function placeOrder(payload: unknown): Promise<CheckoutState> {
       },
       select: { id: true, orderNumber: true },
     });
+
+    // Sepet hatırlatmasından sonra geldiyse raporda o hatırlatmaya yazılır
+    await attributeOrderToReminder(tx, { userId: user.id, orderId: created.id });
 
     // Siparişe dönüşen kalemler sepetten çıkarılır
     await tx.cartItem.deleteMany({

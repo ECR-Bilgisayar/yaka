@@ -22,7 +22,7 @@ claude/faz1-marka-seo-eposta → claude/faz2-siparis-akisi → claude/faz2b-tekl
 → claude/ana-sayfa-revizyon → claude/durum-lint
 → claude/mesafeli-satis-onayi → claude/mesafeli-satis-bireysel (geri alındı)
 → claude/kurumsal-fatura → claude/istek-siniri → claude/hesap-bilgileri
-→ claude/testler → claude/raporlar   (en güncel)
+→ claude/testler → claude/raporlar → claude/sepet-hatirlatma-kaydi   (en güncel)
 ```
 
 Yeni paket eklendi (`nodemailer`): yayın ortamında `pnpm install`.
@@ -41,6 +41,7 @@ Yeni paket eklendi (`nodemailer`): yayın ortamında `pnpm install`.
 | `2026-12-07_teklif_siparis.sql` | `QuoteRequest.orderId` (teklif ↔ sipariş) |
 | `2026-12-07_z_mesafeli_satis_onayi.sql` | Siparişte sözleşme onayı (tarih + sürüm); eski siparişleri onaylı sayar |
 | `2026-12-07_z2_istek_siniri.sql` | `RateLimit` tablosu (istek sınırlama sayaçları) |
+| `2026-12-07_z3_sepet_hatirlatma_kaydi.sql` | `CartReminder` tablosu (gönderilen sepet hatırlatmaları ve sonuçları) |
 
 - Hepsi tekrar çalıştırılabilir; var olan veriye dokunmaz.
 - Tablo/kolon değişiklikleri `prisma/migrations/` altında da var ve
@@ -130,7 +131,9 @@ Sepet → Sipariş (havale) → Havale bildirimi (+dekont) → Yönetici onayı
 - **Baskı onayı:** son gün geçince müşteriye 1. hatırlatma; panelde ayarlanan gün
   kadar sonra (varsayılan 2, 0 = gönderme) son hatırlatma. Yöneticiye günlük liste
 - **Terk edilen sepet:** panelden açılırsa; tek hatırlatma, ret bağlantılı
-  (List-Unsubscribe dahil), varsayılan kapalı
+  (List-Unsubscribe dahil), varsayılan kapalı. Her gönderim `CartReminder`
+  olarak kaydedilir (sepet tutarı, e-postadaki bağlantıyla dönüş, sonraki 7 gün
+  içinde verilen sipariş); sonuçları Raporlar ekranında
 
 ### Ürün, içerik, dosya
 - Ürün görselleri (yükle / sırala / açıklama); ürün sayfasında galeri, kartta kapak;
@@ -195,9 +198,13 @@ Veritabanı değişikliği yok; mevcut sipariş, teklif ve durum geçmişinden h
   Excel'de doğrudan açılır).
 - Bu iş sırasında düzeltilen: "beklemede"den tekrar "ödeme alındı"ya geçen
   siparişin ödeme tarihi yeniden yazılıyordu; artık ilk ödeme tarihi korunur.
-- **Ölçülemeyenler:** terk edilen sepet hatırlatmasının geri kazandırdığı satış
-  (hatırlatma ile sipariş arasında kayıt yok) ve trafik/dönüşüm (Google
-  Analytics'te).
+- **Sepet hatırlatma:** dönemde gönderilen hatırlatmalar, hatırlatılan sepet
+  tutarı, e-postadaki bağlantıyla sepetine dönen, 7 gün içinde siparişe dönen ve
+  ödemesi alınan satış. Dönüş yalnızca müşteri kendi hesabıyla açtığında
+  sayılır (kurumsal e-posta tarayıcıları bağlantıları önceden açar). Müşteri
+  hatırlatma olmadan da dönebilirdi; rakam üst sınırdır. Kayıt bu özellikle
+  başlar — öncesi için veri yok.
+- **Ölçülemeyen:** trafik/dönüşüm (Google Analytics'te).
 
 ---
 
@@ -231,7 +238,7 @@ AWAITING_PAYMENT → PAYMENT_RECEIVED → PROOF_PENDING → PROOF_SENT
 - **Doğrulama:** her iş yerel PostgreSQL + sahte SMTP alıcısı + Playwright ile
   uçtan uca denendi; `pnpm build`, `pnpm typecheck` ve `pnpm lint` hatasız.
 - **Otomatik testler:** `pnpm test` (Node'un yerleşik test koşucusu, ek paket
-  yok). 51 test: para/KDV hesabı, fiyat kademeleri ve opsiyon/kurulum
+  yok). 52 test: para/KDV hesabı, fiyat kademeleri ve opsiyon/kurulum
   ücretleri, sipariş durum geçişleri, onay/fatura kuralları, açılış sayfaları,
   bot tuzağı, görsel boyut okuma, rapor hesapları (dönem, Türkiye saati, dağılımlar, teslim/onay süreleri, CSV). `src/lib/rate-limit.db.test.ts` gerçek
   veritabanı ister; `DATABASE_URL` yoksa atlanır.
