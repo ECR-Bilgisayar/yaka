@@ -109,8 +109,9 @@ adresini çağırır; Vercel `CRON_SECRET` değerini başlıkta kendisi gönderi
 Görev iki iş yapar:
 
 - **Baskı onayı hatırlatması:** onay görselinin son günü (Ayarlar › Onay
-  bekleme süresi) geçmiş ve müşteri yanıt vermemişse müşteriye bir kez
-  hatırlatma, yöneticiye o günün listesi gider. Her zaman açık.
+  bekleme süresi) geçmiş ve müşteri yanıt vermemişse müşteriye hatırlatma
+  gider; 2 gün sonra hâlâ yanıt yoksa ikinci ve son hatırlatma. Yöneticiye o
+  günün listesi gider. Her zaman açık.
 - **Terk edilen sepet hatırlatması:** panelden açılana kadar (Ayarlar › Sepet
   hatırlatma) hiçbir şey göndermez.
 

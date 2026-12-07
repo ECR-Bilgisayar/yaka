@@ -159,7 +159,9 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
               version: proof.version,
               statusLabel: PROOF_STATUS_LABEL[proof.status],
               isSuperseded: proof.status === "SENT" && proof.id !== latestProofId,
-              remindedAt: proof.reminderSentAt?.toLocaleDateString("tr-TR") ?? null,
+              remindedAt: proof.reminderSentAt
+                ? `${proof.reminderCount}. hatırlatma ${proof.reminderSentAt.toLocaleDateString("tr-TR")}`
+                : null,
               isOverdue:
                 proof.status === "SENT" &&
                 proof.id === latestProofId &&

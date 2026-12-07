@@ -11,7 +11,7 @@ export type ProofRow = {
   statusLabel: string;
   isSuperseded: boolean;
   isOverdue: boolean;
-  /** Süre dolunca müşteriye hatırlatma gitti mi */
+  /** Süre dolunca giden en son hatırlatma, örn. "2. hatırlatma 09.12.2026" */
   remindedAt: string | null;
   sentAt: string;
   expiresAt: string | null;
@@ -80,9 +80,7 @@ export function ProofPanel({
                 <div className="flex items-center gap-2">
                   {proof.isOverdue && (
                     <span className="badge text-amber-line">
-                      {proof.remindedAt
-                        ? `Süre geçti · ${proof.remindedAt} hatırlatıldı`
-                        : "Süre geçti"}
+                      {proof.remindedAt ? `Süre geçti · ${proof.remindedAt}` : "Süre geçti"}
                     </span>
                   )}
                   <span className="badge">
