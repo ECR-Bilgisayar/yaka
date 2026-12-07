@@ -23,7 +23,7 @@ claude/faz1-marka-seo-eposta → claude/faz2-siparis-akisi → claude/faz2b-tekl
 → claude/mesafeli-satis-onayi → claude/mesafeli-satis-bireysel (geri alındı)
 → claude/kurumsal-fatura → claude/istek-siniri → claude/hesap-bilgileri
 → claude/testler → claude/raporlar → claude/sepet-hatirlatma-kaydi
-→ claude/sozlesme-arsivi   (en güncel)
+→ claude/sozlesme-arsivi → claude/kvkk-hesap   (en güncel)
 ```
 
 Yeni paket eklendi (`nodemailer`): yayın ortamında `pnpm install`.
@@ -44,6 +44,7 @@ Yeni paket eklendi (`nodemailer`): yayın ortamında `pnpm install`.
 | `2026-12-07_z2_istek_siniri.sql` | `RateLimit` tablosu (istek sınırlama sayaçları) |
 | `2026-12-07_z3_sepet_hatirlatma_kaydi.sql` | `CartReminder` tablosu (gönderilen sepet hatırlatmaları ve sonuçları) |
 | `2026-12-07_z4_sozlesme_arsivi.sql` | `TermsSnapshot` tablosu + `Order.termsSnapshotId` (onaylanan sözleşme metninin arşivi) |
+| `2026-12-07_z5_hesap_kapatma.sql` | `User.deletedAt` (KVKK hesap kapatma) |
 
 - Hepsi tekrar çalıştırılabilir; var olan veriye dokunmaz.
 - Tablo/kolon değişiklikleri `prisma/migrations/` altında da var ve
@@ -125,6 +126,17 @@ Sepet → Sipariş (havale) → Havale bildirimi (+dekont) → Yönetici onayı
   sözleşmeyi onaylar; onay olmadan havale bildirimi ve baskı onayı yapılamaz
   (sunucu da reddeder). Sitedeki siparişlerde onay ödeme adımında verilir.
   Her iki durumda onay tarihi ve sözleşme sürümü siparişe yazılır
+- **KVKK — Hesap bilgileri › Verileriniz:** "Verilerimi indir" hesap, firma,
+  adres, sepet, sipariş (müşteriye görünen geçmişiyle), teklif talebi ve yüklenen
+  dosya listesini JSON olarak verir. "Hesabımı kapat" şifre + onayla: ad,
+  telefon, adres, firma, sepet ve siparişe bağlı olmayan dosyalar silinir;
+  e-posta anonimleşir, giriş kapanır, diğer cihazlardaki oturumlar da hemen düşer;
+  siparişe dönmemiş teklif taleplerinden iletişim bilgisi ve mesaj silinir.
+  Siparişler (fatura/teslimat bilgileriyle) yasal saklama için kalır. Devam eden
+  siparişi olan hesap kapatılamaz. Müşteriye ve yöneticiye e-posta gider
+  (yöneticiye: kişinin başka sistemlerdeki kayıtlarını da silin hatırlatması).
+  Müşteriler listesinde "kapatıldı" etiketiyle görünür, düzenlenemez. Aynı
+  e-postayla yeniden kayıt olunabilir. Yönetici hesabı bu yolla kapatılamaz
 - **Sözleşme arşivi:** onay anında sözleşme metni ve satıcı bilgileri (Ayarlar ›
   şirket ünvanı, vergi, adres, iletişim) olduğu gibi saklanır; panelden metin
   değişse de eski siparişin onayladığı metin kalır. Siparişe özel belge (taraflar,

@@ -6,8 +6,9 @@ import bcrypt from "bcryptjs";
 import { z } from "zod";
 
 import { prisma } from "@/lib/prisma";
-import { getCurrentUser, hashPassword } from "@/lib/auth";
-import { sendMail } from "@/lib/mail";
+import { getCurrentUser, hashPassword, signOut } from "@/lib/auth";
+import { sendAdminMail, sendMail } from "@/lib/mail";
+import { closeAccount } from "@/lib/account-data";
 import { hit, tooManyMessage } from "@/lib/rate-limit";
 import { isValidTaxNumber } from "@/lib/order-requirements";
 import { consumePasswordResetTokens } from "@/lib/password-reset";
@@ -130,4 +131,76 @@ export async function changePassword(payload: unknown): Promise<ActionResult> {
   );
 
   return { ok: true, message: "Şifreniz değiştirildi." };
+}
+
+// ------------------------------------------------------------ hesap kapatma
+
+const closeSchema = z.object({
+  password: z.string().optional(),
+  confirmed: z.literal(true, { message: "Hesabınızı kapatmak istediğinizi onaylayın." }),
+});
+
+/**
+ * KVKK: hesabı kapatır (bkz. src/lib/account-data.ts). Başarılıysa oturum
+ * kapatılıp bilgi sayfasına yönlendirilir; buradan dönen yalnızca hatadır.
+ */
+export async function closeAccountAction(payload: unknown): Promise<ActionResult> {
+  const user = await getCurrentUser();
+  if (!user) return { ok: false, error: "Oturumunuz kapanmış, yeniden giriş yapın." };
+  if (user.role === "ADMIN") {
+    return { ok: false, error: "Yönetici hesabı buradan kapatılamaz." };
+  }
+
+  const limited = await hit("accountData", user.id);
+  if (!limited.ok) return { ok: false, error: tooManyMessage(limited.retryAfterSeconds) };
+
+  const parsed = closeSchema.safeParse(payload);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Bilgileri kontrol edin." };
+  }
+
+  const record = await prisma.user.findUnique({
+    where: { id: user.id },
+    select: { passwordHash: true },
+  });
+  if (
+    record?.passwordHash &&
+    !(await bcrypt.compare(parsed.data.password ?? "", record.passwordHash))
+  ) {
+    return { ok: false, error: "Şifre hatalı." };
+  }
+
+  const result = await closeAccount(user.id);
+  if (!result.ok) {
+    return {
+      ok: false,
+      error:
+        result.reason === "open_orders"
+          ? `Devam eden siparişiniz var (${result.openOrders!.join(", ")}). Siparişiniz teslim edildikten sonra hesabınızı kapatabilirsiniz; acele ediyorsanız bize yazın.`
+          : "Hesap bulunamadı.",
+    };
+  }
+
+  after(async () => {
+    await sendMail({
+      to: result.formerEmail,
+      subject: "Hesabınız kapatıldı",
+      paragraphs: [
+        `Merhaba ${result.formerName},`,
+        "Talebiniz üzerine hesabınızı kapattık. Ad, telefon, adres, firma bilgileriniz ve siparişe bağlı olmayan dosyalarınız silindi; bu e-posta adresiyle artık giriş yapılamaz.",
+        "Verdiğiniz siparişlerin kayıtları (fatura ve teslimat bilgileriyle) vergi ve ticaret mevzuatındaki saklama süreleri boyunca saklanır, başka bir amaçla kullanılmaz.",
+        "Bu talebi siz yapmadıysanız hemen bu e-postayı yanıtlayın.",
+      ],
+    });
+    await sendAdminMail({
+      subject: "Müşteri hesabını kapattı",
+      paragraphs: [
+        `${result.formerName} (${result.formerEmail}) hesabını kapattı. Kişisel veriler sitede silindi/anonimleştirildi; siparişler duruyor.`,
+        "Bu kişinin verileri başka sistemlerde de varsa (muhasebe dışı listeler, e-posta listeleri vb.) oradan da silinmesi gerekir. Fatura ve muhasebe kayıtları yasal süre boyunca saklanır.",
+      ],
+    });
+  });
+
+  await signOut({ redirectTo: "/hesap-kapatildi" });
+  return { ok: true, message: "" };
 }

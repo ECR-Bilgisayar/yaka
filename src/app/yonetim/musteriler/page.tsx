@@ -32,6 +32,7 @@ export default async function CustomersPage({
       accountType: true,
       role: true,
       isTrusted: true,
+      deletedAt: true,
       discountRate: true,
       createdAt: true,
       company: { select: { companyName: true, taxNumber: true } },
@@ -93,7 +94,7 @@ export default async function CustomersPage({
                       )}
                     </td>
                     <td className="text-ink-soft px-4 py-3">
-                      <p className="truncate">{customer.email}</p>
+                      <p className="truncate">{customer.deletedAt ? "—" : customer.email}</p>
                       {customer.phone && <p className="spec text-xs">{customer.phone}</p>}
                     </td>
                     <td className="px-4 py-3">
@@ -102,6 +103,14 @@ export default async function CustomersPage({
                       </span>
                       {customer.isTrusted && <span className="badge ml-1">cari</span>}
                       {customer.role === "ADMIN" && <span className="badge ml-1">yönetici</span>}
+                      {customer.deletedAt && (
+                        <span
+                          className="badge ml-1"
+                          title={`Müşteri hesabını ${customer.deletedAt.toLocaleDateString("tr-TR")} tarihinde kapattı (KVKK)`}
+                        >
+                          kapatıldı
+                        </span>
+                      )}
                     </td>
                     <td className="spec px-4 py-3 text-right">{customer._count.orders}</td>
                     <td className="spec px-4 py-3 text-right">
@@ -111,19 +120,22 @@ export default async function CustomersPage({
                       {customer.createdAt.toLocaleDateString("tr-TR")}
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <CustomerEditor
-                        customer={{
-                          id: customer.id,
-                          name: customer.name,
-                          email: customer.email,
-                          phone: customer.phone,
-                          accountType: customer.accountType,
-                          role: customer.role,
-                          isTrusted: customer.isTrusted,
-                          discountRate:
-                            customer.discountRate === null ? null : Number(customer.discountRate),
-                        }}
-                      />
+                      {/* Kapatılmış hesap düzenlenmez; siparişleri kayıt olarak durur */}
+                      {!customer.deletedAt && (
+                        <CustomerEditor
+                          customer={{
+                            id: customer.id,
+                            name: customer.name,
+                            email: customer.email,
+                            phone: customer.phone,
+                            accountType: customer.accountType,
+                            role: customer.role,
+                            isTrusted: customer.isTrusted,
+                            discountRate:
+                              customer.discountRate === null ? null : Number(customer.discountRate),
+                          }}
+                        />
+                      )}
                     </td>
                   </tr>
                 ))}

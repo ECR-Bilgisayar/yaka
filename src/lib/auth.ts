@@ -72,23 +72,24 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     }),
   ],
   callbacks: {
-    jwt: async ({ token, user, trigger }) => {
+    jwt: async ({ token, user }) => {
       if (user) {
         token.id = user.id as string;
         token.role = user.role;
         token.accountType = user.accountType;
       }
 
-      // Admin yetkisi panelden değiştirilirse oturum yenilenmeden yansısın
-      if (trigger === "update" && token.id) {
+      // Kullanıcı kaydı her istekte yeniden okunur (birincil anahtarla, ucuz):
+      //   - hesap kapatıldıysa (KVKK) diğer cihazlardaki oturumlar da hemen kapansın,
+      //   - yetki panelden değiştirildiyse oturum yenilenmeden yansısın.
+      if (token.id) {
         const fresh = await prisma.user.findUnique({
           where: { id: token.id as string },
-          select: { role: true, accountType: true },
+          select: { role: true, accountType: true, deletedAt: true },
         });
-        if (fresh) {
-          token.role = fresh.role;
-          token.accountType = fresh.accountType;
-        }
+        if (!fresh || fresh.deletedAt) return null;
+        token.role = fresh.role;
+        token.accountType = fresh.accountType;
       }
 
       return token;

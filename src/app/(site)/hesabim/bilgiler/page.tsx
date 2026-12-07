@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { ProfileForm } from "./profile-form";
 import { PasswordForm } from "./password-form";
+import { PrivacySection } from "./privacy-section";
 
 export const metadata = { title: "Hesap bilgileri" };
 
@@ -43,6 +44,7 @@ export default async function AccountInfoPage() {
         }}
       />
       <PasswordForm hasPassword={Boolean(user.passwordHash)} />
+      {session.role !== "ADMIN" && <PrivacySection hasPassword={Boolean(user.passwordHash)} />}
     </div>
   );
 }

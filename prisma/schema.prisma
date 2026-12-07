@@ -44,6 +44,10 @@ model User {
   /// Hatırlatma e-postalarından (terk edilen sepet) çıktı — ret hakkı
   remindersOptOut Boolean @default(false)
 
+  /// Müşteri hesabını kapattı (KVKK). Kişisel veriler silindi/anonimleşti;
+  /// siparişler yasal saklama için duruyor. Bu kullanıcıyla giriş yapılamaz.
+  deletedAt DateTime?
+
   company   CompanyProfile?
   addresses Address[]
   orders    Order[]
