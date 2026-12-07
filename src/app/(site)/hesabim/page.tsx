@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { formatLira } from "@/lib/money";
 import { ORDER_STATUS_META, orderStatusBadgeClass } from "@/lib/order-status";
 import { TrackOnMount } from "@/components/analytics";
+import { requiresTermsAcceptance } from "@/lib/terms";
 import { ReorderButton } from "./_components/reorder-button";
 
 export const metadata = { title: "Siparişlerim" };
@@ -28,6 +29,7 @@ export default async function AccountOrdersPage({
       status: true,
       grandTotal: true,
       termsAcceptedAt: true,
+      user: { select: { accountType: true } },
       createdAt: true,
       _count: { select: { items: true } },
     },
@@ -70,7 +72,7 @@ export default async function AccountOrdersPage({
             </div>
           </div>
 
-          {!order.termsAcceptedAt && order.status !== "CANCELLED" ? (
+          {requiresTermsAcceptance(order) ? (
             <p className="text-flame-700 mt-3 text-sm">
               Siparişinizi onaylamanız bekleniyor.{" "}
               <Link

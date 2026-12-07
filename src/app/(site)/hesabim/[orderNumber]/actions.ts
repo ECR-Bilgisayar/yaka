@@ -8,7 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { canDeclareTransfer, transitionOrder } from "@/lib/order-workflow";
 import { notifyProofAnswered, notifyTransferDeclared } from "@/lib/notifications";
-import { currentTerms } from "@/lib/terms";
+import { currentTerms, requiresTermsAcceptance } from "@/lib/terms";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -26,6 +26,7 @@ async function ownedOrder(orderNumber: string) {
       status: true,
       paymentMethod: true,
       termsAcceptedAt: true,
+      user: { select: { accountType: true } },
     },
   });
   if (!order || order.userId !== user.id) return { user, order: null } as const;
@@ -70,7 +71,7 @@ export async function declareTransfer(payload: unknown): Promise<ActionResult> {
   const { user, order } = await ownedOrder(data.orderNumber);
   if (!user) return { ok: false, error: "Oturumunuz kapanmış, yeniden giriş yapın." };
   if (!order) return { ok: false, error: "Sipariş bulunamadı." };
-  if (!order.termsAcceptedAt) return { ok: false, error: TERMS_REQUIRED };
+  if (requiresTermsAcceptance(order)) return { ok: false, error: TERMS_REQUIRED };
   if (!canDeclareTransfer(order)) {
     return { ok: false, error: "Bu sipariş için havale bildirimi beklenmiyor." };
   }
@@ -157,7 +158,7 @@ export async function answerProof(payload: unknown): Promise<ActionResult> {
   const { user, order } = await ownedOrder(data.orderNumber);
   if (!user) return { ok: false, error: "Oturumunuz kapanmış, yeniden giriş yapın." };
   if (!order) return { ok: false, error: "Sipariş bulunamadı." };
-  if (!order.termsAcceptedAt) return { ok: false, error: TERMS_REQUIRED };
+  if (requiresTermsAcceptance(order)) return { ok: false, error: TERMS_REQUIRED };
 
   // Sadece en son gönderilen ve henüz yanıtlanmamış görsel yanıtlanabilir
   const latest = await prisma.proof.findFirst({
@@ -223,6 +224,8 @@ export async function acceptTerms(payload: unknown): Promise<ActionResult> {
   if (!order) return { ok: false, error: "Sipariş bulunamadı." };
   if (order.termsAcceptedAt) return { ok: true };
   if (order.status === "CANCELLED") return { ok: false, error: "Bu sipariş iptal edilmiş." };
+  // Kurumsal hesapta onay istenmiyor; sayfada kutu da çıkmıyor
+  if (!requiresTermsAcceptance(order)) return { ok: true };
 
   const terms = await currentTerms();
   await prisma.$transaction([

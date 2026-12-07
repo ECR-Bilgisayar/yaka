@@ -30,7 +30,14 @@ export async function notifyOrderPlaced(
   const order = await prisma.order.findUnique({
     where: { id: orderId },
     include: {
-      user: { select: { name: true, email: true, company: { select: { companyName: true } } } },
+      user: {
+        select: {
+          name: true,
+          email: true,
+          accountType: true,
+          company: { select: { companyName: true } },
+        },
+      },
       items: { select: { productName: true, quantity: true, lineTotal: true } },
     },
   });
@@ -61,7 +68,9 @@ export async function notifyOrderPlaced(
         `Siparişinizi takip edebilmeniz, ödemenizi bildirebilmeniz ve baskı onayı verebilmeniz için ${customerEmail} adresiyle bir hesap açtık. Aşağıdaki butondan şifrenizi belirleyip giriş yapabilirsiniz (bağlantı 7 gün geçerli).`,
       );
     }
-    if (options.fromQuote) {
+    // Sözleşme onayı yalnızca bireysel müşteriden istenir (requiresTermsAcceptance)
+    const needsTerms = Boolean(options.fromQuote) && order.user?.accountType !== "CORPORATE";
+    if (needsTerms) {
       paragraphs.push(
         "Ödemeden önce sipariş sayfanızda kalemleri ve tutarı kontrol edip mesafeli satış sözleşmesini onaylamanız gerekiyor; onay tek tıkla yapılıyor.",
       );
@@ -75,7 +84,7 @@ export async function notifyOrderPlaced(
       });
       if (accounts.length > 0) {
         paragraphs.push(
-          `${options.fromQuote ? "Onayınızdan sonra ödemeyi" : "Ödemeyi"} aşağıdaki hesaplardan birine havale/EFT ile yapabilirsiniz. Açıklama alanına sipariş numaranızı (${order.orderNumber}) yazmanız yeterli.`,
+          `${needsTerms ? "Onayınızdan sonra ödemeyi" : "Ödemeyi"} aşağıdaki hesaplardan birine havale/EFT ile yapabilirsiniz. Açıklama alanına sipariş numaranızı (${order.orderNumber}) yazmanız yeterli.`,
           accounts
             .map((account) => `${account.bankName} — ${account.accountHolder}\n${account.iban}`)
             .join("\n\n"),
