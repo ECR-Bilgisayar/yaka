@@ -1,0 +1,127 @@
+{
+  "pages": [
+    {
+      "slug": "hakkimizda",
+      "title": "Hakkımızda",
+      "group": "CORPORATE",
+      "sortOrder": 10,
+      "showInMenu": true,
+      "description": "Logolu Yaka İpi; kurumlar, fuarlar ve etkinlikler için logolu yaka ipi ve yaka kartı üretir. Sipariş, tasarım onayı ve takip tek yerden, online.",
+      "content": "Logolu Yaka İpi, {{sirket}} markasıdır. Kurumlar, fuar ve kongre organizatörleri ve etkinlik ekipleri için logolu yaka ipi ve yaka kartı üretiyoruz.\n\n## Ne yapıyoruz\n\n- Tek ve çift kancalı, farklı genişliklerde logolu yaka ipleri\n- PVC ve ofset yaka kartları, isteğe bağlı yaka poşetiyle\n- Kurumsal siparişler için teklif, cari çalışma ve fatura\n\n## Nasıl çalışıyoruz\n\nSipariş vermek için bizi aramanıza gerek yok: ürünü seçin, tasarımınızı yükleyin, fiyatı anında görün. Ödemeniz bize ulaşınca tasarımınızı baskı ölçülerine yerleştirip **onayınıza gönderiyoruz**. Onay vermeden üretime başlamıyoruz; onayınızdan sonra üretim yaklaşık {{uretim_suresi}} sürer.\n\nSiparişinizin her adımını hesabınızdan takip edebilir, faturanızı ve onayladığınız sözleşmeyi sipariş sayfanızdan indirebilirsiniz.\n\n## Neden biz\n\n- Fiyat sitede açık, adet arttıkça birim fiyat düşer\n- Baskıdan önce dijital onay: ne basılacağını önceden görürsünüz\n- Aynı siparişi tek tıkla tekrarlayabilirsiniz\n- Yüksek adet ve özel işler için hızlı teklif\n\nSorularınız için [iletişim](/iletisim) sayfasından bize ulaşabilirsiniz."
+    },
+    {
+      "slug": "iletisim",
+      "title": "İletişim",
+      "group": "CORPORATE",
+      "sortOrder": 20,
+      "showInMenu": true,
+      "description": "Logolu Yaka İpi iletişim bilgileri: telefon, WhatsApp, e-posta ve adres. Yüksek adet ve özel işler için teklif formu.",
+      "content": "Sipariş, tasarım ya da fiyat hakkında sorunuz varsa aşağıdaki kanallardan bize ulaşabilirsiniz.\n\n[[iletisim]]\n\n## Teklif almak için\n\nYüksek adet, özel ölçü ya da birden fazla ürünlü işler için [teklif formunu](/teklif) doldurun; size özel fiyatla dönelim. Görüştüğümüz teklif, tek tıkla siparişe çevrilip sipariş sayfanıza gönderilir.\n\n## Mevcut siparişiniz için\n\nSiparişinizle ilgili her şeyi [Hesabım](/hesabim) sayfasından takip edebilirsiniz. Onay görseline yorum yazabilir, havale bildirebilir, faturanızı indirebilirsiniz."
+    },
+    {
+      "slug": "nasil-siparis-verilir",
+      "title": "Nasıl Sipariş Verilir",
+      "group": "HELP",
+      "sortOrder": 10,
+      "showInMenu": true,
+      "description": "Logolu yaka ipi ve yaka kartı siparişi adım adım: ürün seçimi, tasarım yükleme, ödeme, baskı onayı, üretim ve kargo.",
+      "content": "Siparişiniz birkaç dakikada tamamlanır. Adımlar aşağıda.\n\n## 1. Ürünü seçin\n\n[[urunler]]\n\nÜrün sayfasında ip genişliği, baskı yüzü, aksesuar gibi seçenekleri ve adedi belirleyin. Fiyat, seçiminize göre anında hesaplanır. En az sipariş adedi {{min_adet}}'dir; adet arttıkça birim fiyat düşer.\n\n## 2. Tasarımınızı yükleyin\n\nÜrün sayfasındaki şablonu indirip tasarımınızı ölçüsünde hazırlayın ve yükleyin. Yüklediğiniz tasarım ürünün üzerinde anında görünür. Ayrıntılar için [Tasarım Rehberi](/tasarim-rehberi).\n\nTasarım yüklemek ve sipariş vermek için ücretsiz bir hesap açmanız gerekir.\n\n## 3. Siparişi verin\n\nSepetinizi kontrol edin, teslimat ve fatura adresini girin, mesafeli satış sözleşmesini onaylayıp siparişi verin. Sipariş özetiniz ve onayladığınız sözleşme e-postanıza gelir.\n\n## 4. Ödemeyi yapın\n\nSipariş sayfanızdaki hesaplardan birine havale/EFT yapıp **Havaleyi bildir** ile bize haber verin (açıklamaya sipariş numaranızı yazın). Kartla ödeme açıksa aynı sayfadan 3D Secure ile ödeyebilirsiniz.\n\n## 5. Baskı onayını verin\n\nÖdemeniz bize ulaşınca tasarımınızı baskı ölçülerine yerleştirip onay görselini gönderiyoruz. Sipariş sayfanızdan **onaylayın** ya da **değişiklik isteyin**. Onay için {{onay_suresi}} süreniz var; onayınız olmadan üretime başlamıyoruz.\n\n## 6. Üretim ve kargo\n\nOnayınızdan sonra üretim yaklaşık {{uretim_suresi}} sürer; tahmini kargo tarihi sipariş sayfanızda görünür. Kargoya verildiğinde takip numarası e-postanıza gelir. Kargo ücretleri için [Kargo ve Teslimat](/kargo-ve-teslimat).\n\n## Yüksek adet ya da özel iş mi?\n\nSitede fiyatı görünmeyen adetler ve özel işler için [teklif formunu](/teklif) doldurun."
+    },
+    {
+      "slug": "tasarim-rehberi",
+      "title": "Tasarım Rehberi",
+      "group": "HELP",
+      "sortOrder": 20,
+      "showInMenu": true,
+      "description": "Yaka ipi ve yaka kartı tasarımı nasıl hazırlanır: baskı ölçüleri, şablonlar, dosya türleri, çözünürlük ve renk.",
+      "content": "Tasarımınızı doğru hazırlarsanız onay ve üretim hızlı ilerler. Bu sayfada ölçüler, dosya türleri ve dikkat edilecekler var.\n\n## Baskı ölçüleri\n\n[[olculer]]\n\n## Şablonlar\n\nTasarıma ürünün şablonuyla başlayın; ölçü baştan doğru olur.\n\n[[sablonlar]]\n\n## Dosya türleri\n\n- **Tercih ettiğimiz:** vektörel PDF, AI veya EPS — her boyutta net basılır\n- **Kabul ettiğimiz:** PSD, PNG, JPG, TIFF ve SVG\n- Dosya en fazla 100 MB olabilir\n- Yazılar vektörel dosyada eğriye (outline) çevrilmiş olmalı; değilse yazı tipi bizde farklı görünebilir\n\n## Çözünürlük\n\nPNG, JPG ve TIFF gibi piksel tabanlı dosyalarda baskı ölçüsünde en az 300 DPI önerilir. Yüklediğiniz dosyanın çözünürlüğü düşükse ürün sayfasında uyarı görürsünüz; siparişi yine de verebilirsiniz, onay görselinde son hali birlikte kontrol ederiz.\n\n## Renk\n\n- Ekranda gördüğünüz renk ile basılan renk arasında küçük farklar olabilir\n- Kurumsal renginiz önemliyse Pantone kodunu sipariş notuna yazın\n- Çok ince çizgi ve çok küçük yazılardan kaçının; yaka ipinde okunurluk azalır\n\n## Yaka ipinde dikkat edilecekler\n\n- Tasarımı şablondaki boy ve genişlikte hazırlayın; tek yüz ya da çift yüz baskı seçebilirsiniz\n- Dar iplerde (10–15 mm) kısa yazı ve sade logo daha iyi sonuç verir\n\n## Yaka kartında dikkat edilecekler\n\n- Önemli yazı ve logoları kenardan en az 3 mm içeride tutun\n- Kartın askıya takılacağı üst kısma önemli yazı koymayın\n- Arka plan rengi kenara kadar uzanacaksa taşma payı bırakın\n\n## Sonra ne olur?\n\nYüklediğiniz dosyayı baskı ölçülerine biz yerleştirir, **onayınıza göndeririz**. Gerekirse değişiklik isteyebilirsiniz; onayınız olmadan üretime başlamayız.\n\nTasarımınız hazır değilse ya da emin olamadıysanız [bize yazın](/iletisim)."
+    },
+    {
+      "slug": "kargo-ve-teslimat",
+      "title": "Kargo ve Teslimat",
+      "group": "HELP",
+      "sortOrder": 30,
+      "showInMenu": false,
+      "description": "Logolu yaka ipi ve kart siparişlerinde üretim süresi, ekspres üretim, kargo ücretleri ve teslimat.",
+      "content": "## Üretim ve kargo süresi\n\nÜretim, baskı onayınızı verdiğiniz andan itibaren başlar ve yaklaşık {{uretim_suresi}} sürer. Tahmini kargoya veriliş tarihi onayınızdan sonra sipariş sayfanızda görünür.\n\n[[kargo]]\n\n## Kargo takibi\n\nSiparişiniz kargoya verildiğinde kargo firması ve takip numarası e-postanıza gelir; sipariş sayfanızdaki **Takip et** bağlantısından gönderinizi izleyebilirsiniz.\n\n## Etkinlik tarihiniz yakınsa\n\nÖdeme, onay ve kargo sürelerini hesaba katıp etkinliğinizden en az iki hafta önce sipariş vermenizi öneririz. Acil işler için sipariş öncesinde [bize yazın](/iletisim)."
+    },
+    {
+      "slug": "sss",
+      "title": "Sıkça Sorulan Sorular",
+      "group": "HELP",
+      "sortOrder": 40,
+      "showInMenu": false,
+      "description": "Logolu yaka ipi ve yaka kartı siparişi hakkında sık sorulan sorular: adet, fiyat, tasarım, ödeme, fatura ve kargo.",
+      "content": "Sipariş, tasarım, ödeme ve kargo hakkında en çok sorulanlar.\n\n[[sss]]\n\nAradığınız cevabı bulamadıysanız [bize yazın](/iletisim)."
+    }
+  ],
+  "legalOrder": {
+    "mesafeli-satis-sozlesmesi": 10,
+    "iade-ve-iptal-kosullari": 20,
+    "kvkk-aydinlatma-metni": 30,
+    "gizlilik-politikasi": 40,
+    "cerez-politikasi": 50
+  },
+  "faqs": [
+    {
+      "category": "Sipariş",
+      "question": "En az kaç adet sipariş verebilirim?",
+      "answer": "Her ürünün en az sipariş adedi ürün sayfasında yazar; yaka iplerinde ve kartlarda genellikle 50 adettir. Adet arttıkça birim fiyat düşer."
+    },
+    {
+      "category": "Sipariş",
+      "question": "Sitede fiyatı görünmeyen adetler için ne yapmalıyım?",
+      "answer": "Yüksek adetler ve özel işler için teklif formunu doldurun. Size özel fiyatla dönüyoruz; teklifi onaylarsanız sipariş sizin adınıza oluşturulur."
+    },
+    {
+      "category": "Sipariş",
+      "question": "Siparişimi nasıl takip ederim?",
+      "answer": "Hesabım sayfasında tüm siparişleriniz ve her siparişin durumu görünür. Her adımda e-posta ile de bilgilendiriyoruz."
+    },
+    {
+      "category": "Sipariş",
+      "question": "Aynı siparişi tekrar verebilir miyim?",
+      "answer": "Evet. Hesabım sayfasındaki eski siparişinizde “Aynı siparişi tekrarla” butonu ürünleri ve tasarımı sepetinize ekler."
+    },
+    {
+      "category": "Tasarım",
+      "question": "Hangi dosya türlerini yükleyebilirim?",
+      "answer": "PDF, AI, EPS, PSD, PNG, JPG, TIFF ve SVG. En iyi sonuç için vektörel PDF, AI veya EPS öneriyoruz. Dosya en fazla 100 MB olabilir."
+    },
+    {
+      "category": "Tasarım",
+      "question": "Baskıdan önce nasıl görüneceğini görebilir miyim?",
+      "answer": "Evet. Tasarımınızı baskı ölçülerine yerleştirip onay görselini sipariş sayfanıza gönderiyoruz. Onaylamadan üretime başlamıyoruz."
+    },
+    {
+      "category": "Tasarım",
+      "question": "Onay görselinde değişiklik isteyebilir miyim?",
+      "answer": "Evet. Sipariş sayfanızdaki “Değişiklik istiyorum” ile ne değişmesi gerektiğini yazın; düzeltilmiş görseli tekrar onayınıza gönderiyoruz."
+    },
+    {
+      "category": "Tasarım",
+      "question": "Tasarımım yok, yardımcı olur musunuz?",
+      "answer": "Logonuz varsa genellikle yeterlidir; şablona yerleştirip onayınıza sunarız. Daha kapsamlı tasarım ihtiyacınız için bize yazın."
+    },
+    {
+      "category": "Ödeme ve fatura",
+      "question": "Nasıl ödeme yapabilirim?",
+      "answer": "Sipariş sayfanızda açık olan yöntemlerle: havale/EFT (açıklamaya sipariş numaranızı yazıp “Havaleyi bildir” ile haber verin) ve açıksa kartla 3D Secure ödeme."
+    },
+    {
+      "category": "Ödeme ve fatura",
+      "question": "Faturam ne zaman kesilir?",
+      "answer": "Faturanız siparişinize eklenir; e-postayla gönderilir ve sipariş sayfanızdan her zaman indirilebilir. Kurumsal fatura için firma bilgilerinizi hesabınızda ya da sipariş sırasında girin."
+    },
+    {
+      "category": "Kargo",
+      "question": "Siparişim ne zaman elime geçer?",
+      "answer": "Üretim, baskı onayınızdan sonra başlar. Tahmini kargoya veriliş tarihi sipariş sayfanızda görünür; teslim süresi kargo firmasına ve adrese bağlıdır."
+    },
+    {
+      "category": "Kargo",
+      "question": "Kargo ücreti ne kadar?",
+      "answer": "Kargo ücreti sipariş tutarına göre sepette hesaplanır ve sipariş vermeden önce görünür. Ayrıntılar Kargo ve Teslimat sayfasında."
+    }
+  ]
+}

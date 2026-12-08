@@ -3,9 +3,14 @@
  * bloklara ayrılması ve sayfaya özel SSS'nin okunması.
  *
  * Gövde panelde düz metin olarak yazılır; HTML kabul edilmez:
- *   boş satır     → yeni paragraf
- *   "## Başlık"   → ara başlık (H2)
- *   "- madde"     → madde işaretli liste
+ *   boş satır            → yeni paragraf
+ *   "## Başlık"          → ara başlık (H2)
+ *   "- madde"            → madde işaretli liste
+ *   "**kalın**"          → kalın yazı
+ *   "[metin](/adres)"    → bağlantı (site içi, https, e-posta, telefon)
+ *   "![açıklama](adres)" → tek satırda görsel
+ *   "[[blok]]"           → tek satırda canlı bölüm (bilgi sayfalarında; bkz.
+ *                          components/page-blocks.tsx)
  */
 
 /** Sitenin kendi rotaları — açılış sayfası bu adresleri alamaz */
@@ -20,6 +25,8 @@ export const RESERVED_SLUGS = [
   "sifremi-unuttum",
   "sifre-yenile",
   "e-posta-tercihi",
+  "hesap-kapatildi",
+  "odeme",
   "yonetim",
   "api",
   "sitemap.xml",
@@ -31,7 +38,46 @@ export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export type BodyBlock =
   | { type: "heading"; text: string }
   | { type: "paragraph"; text: string }
-  | { type: "list"; items: string[] };
+  | { type: "list"; items: string[] }
+  | { type: "image"; alt: string; src: string }
+  | { type: "block"; name: string };
+
+const IMAGE_LINE = /^!\[([^\]]*)\]\(([^)\s]+)\)$/;
+const BLOCK_LINE = /^\[\[([a-z0-9-]+)\]\]$/;
+
+/** Bağlantı ve görsel adresleri: site içi, https, e-posta, telefon — javascript: vb. değil */
+export function isSafeHref(href: string, options: { image?: boolean } = {}) {
+  if (href.startsWith("/") && !href.startsWith("//")) return true;
+  if (/^https:\/\/[^\s]+$/i.test(href)) return true;
+  if (options.image) return false;
+  return /^(mailto:[^\s]+@[^\s]+|tel:\+?[\d\s-]+)$/i.test(href);
+}
+
+export type InlineSegment =
+  | { type: "text"; text: string }
+  | { type: "bold"; text: string }
+  | { type: "link"; text: string; href: string };
+
+/** Satır içi biçim: **kalın** ve [metin](adres). Güvenli olmayan adres düz metin kalır. */
+export function parseInline(text: string): InlineSegment[] {
+  const segments: InlineSegment[] = [];
+  const pattern = /\*\*([^*]+)\*\*|\[([^\]]+)\]\(([^)\s]+)\)/g;
+  let last = 0;
+  for (const match of text.matchAll(pattern)) {
+    const index = match.index ?? 0;
+    if (index > last) segments.push({ type: "text", text: text.slice(last, index) });
+    if (match[1] !== undefined) {
+      segments.push({ type: "bold", text: match[1] });
+    } else if (isSafeHref(match[3]!)) {
+      segments.push({ type: "link", text: match[2]!, href: match[3]! });
+    } else {
+      segments.push({ type: "text", text: match[0] });
+    }
+    last = index + match[0].length;
+  }
+  if (last < text.length) segments.push({ type: "text", text: text.slice(last) });
+  return segments;
+}
 
 export function parseBody(body: string): BodyBlock[] {
   const blocks: BodyBlock[] = [];
@@ -55,7 +101,17 @@ export function parseBody(body: string): BodyBlock[] {
     };
 
     for (const line of lines) {
-      if (line.startsWith("## ")) {
+      const image = IMAGE_LINE.exec(line);
+      const block = BLOCK_LINE.exec(line);
+      if (image && isSafeHref(image[2]!, { image: true })) {
+        flushParagraph();
+        flushList();
+        blocks.push({ type: "image", alt: image[1]!.trim(), src: image[2]! });
+      } else if (block) {
+        flushParagraph();
+        flushList();
+        blocks.push({ type: "block", name: block[1]! });
+      } else if (line.startsWith("## ")) {
         flushParagraph();
         flushList();
         blocks.push({ type: "heading", text: line.slice(3).trim() });

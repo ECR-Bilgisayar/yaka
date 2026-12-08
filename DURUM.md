@@ -48,6 +48,7 @@ Yeni paket eklendi (`nodemailer`): yayın ortamında `pnpm install`.
 | `2026-12-07_z5_hesap_kapatma.sql` | `User.deletedAt` (KVKK hesap kapatma) |
 | `2026-12-07_z6_fatura.sql` | `Invoice` tablosu + dosya türü `INVOICE` (DIA'dan kesilen faturaların yüklenmesi) |
 | `2026-12-07_z7_panel_ayarlari.sql` | Sepet hatırlatmasını açar, üretim süresi 5 iş günü, fuar sayfası metni, "Üretim süresi" seçeneği (ekspres kapalı) |
+| `2026-12-08_z8_bilgi_sayfalari.sql` | Bilgi sayfaları: sayfa grubu/sırası/menü alanları + 6 taslak sayfa ve 12 taslak SSS (`2026-12-07_z7`'den sonra) |
 
 - Hepsi tekrar çalıştırılabilir; var olan veriye dokunmaz.
 - Tablo/kolon değişiklikleri `prisma/migrations/` altında da var ve
@@ -81,7 +82,13 @@ tasarım dosyaları doğrudan depoya yükleniyor. Ayrıntı: YAYIN.md.
   belgesinde satıcı olarak görünür; boşsa yalnızca marka adı yazar), iletişim e-postası/telefonu, bildirim e-postası,
   havale hesapları, kargo firması ve ücretleri, üretim süresi, GA4 kimliği,
   sepet hatırlatma (varsayılan kapalı)
-- **İçerik** — mesafeli satış, KVKK, iade, gizlilik, çerez politikası metinleri; SSS
+- **İçerik › Sayfalar** — 6 bilgi sayfası taslak geliyor (Hakkımızda, İletişim,
+  Nasıl Sipariş Verilir, Tasarım Rehberi, Kargo ve Teslimat, Sıkça Sorulan Sorular):
+  okuyup "Yayında" işaretleyin. **Hakkımızda'ya** kuruluş yılı, üretim yeri,
+  referanslar gibi bilgileri ekleyin (metinde uydurma bilgi yok). Yasal metinler:
+  mesafeli satış, KVKK, iade, gizlilik, çerez politikası
+- **İçerik › SSS** — 12 taslak soru (Sipariş, Tasarım, Ödeme ve fatura, Kargo):
+  okuyup yayına alın; ana sayfada ve SSS sayfasında görünür
 - **Açılış Sayfaları** — 5 taslak sayfanın metnini okuyup "Yayında" işaretleyin
 - **Ürünler** — gerçek üretim fotoğrafları
 - Sitenin kendi logosu gelince `public/site-logo.png` (gelene kadar yazı logosu)
@@ -193,6 +200,23 @@ Sepet → Sipariş (havale) → Havale bildirimi (+dekont) → Yönetici onayı
   fotoğrafı olmayan karta gerektiğinde ürünün teknik çizimi
 - Dosyalar tarayıcıdan **doğrudan S3'e** (100 MB'a kadar, ilerleme yüzdesi);
   olmazsa sunucu üzerinden yüklemeye düşer. S3 yoksa yerel disk
+
+### Bilgi sayfaları
+- Sayfalar panelden yazılır (İçerik › Sayfalar). Her sayfanın grubu (Kurumsal /
+  Yardım / Yasal), sırası, "üst menüde göster" seçeneği ve arama açıklaması var.
+  Alt bilgi üç sütun; üst menü: Ürünler + menüde işaretli sayfalar (dar ekranda
+  açılır menü; "Kayıt ol" ve yöneticinin "Yönetim" bağlantısı orada)
+- Yazım: `## başlık`, `- madde`, `**kalın**`, `[metin](/adres)`, görsel ("Görsel
+  ekle" düğmesi). Canlı bölümler tek satırda `[[olculer]]`, `[[sablonlar]]`,
+  `[[urunler]]`, `[[kargo]]`, `[[sss]]`, `[[iletisim]]`; cümle içinde
+  `{{uretim_suresi}}`, `{{min_adet}}` gibi değerler. Bunlar panel ayarlarından
+  gelir: süre, ölçü, kargo ücreti değişince sayfalar kendiliğinden güncellenir.
+  Kılavuz düzenleyicinin altında
+- SSS bloğu olan sayfada Google için soru-cevap verisi (FAQPage); yardım ve
+  kurumsal sayfalar site haritasında daha yüksek öncelikle
+- Ürün sayfasının tasarım bölümünde "Tasarım rehberi", sepette "Nasıl sipariş
+  verilir?" bağlantısı. Sitenin kendi adresleri (sepet, teklif…) sayfa adresi
+  olarak kullanılamaz
 
 ### Güvenlik: istek sınırı ve bot koruması
 | İşlem | Sınır |
@@ -311,19 +335,20 @@ AWAITING_PAYMENT → PAYMENT_RECEIVED → PROOF_PENDING → PROOF_SENT
 - **Doğrulama:** her iş yerel PostgreSQL + sahte SMTP alıcısı + Playwright ile
   uçtan uca denendi; `pnpm build`, `pnpm typecheck` ve `pnpm lint` hatasız.
 - **Otomatik testler:** `pnpm test` (Node'un yerleşik test koşucusu, ek paket
-  yok). 61 test: para/KDV hesabı, fiyat kademeleri ve opsiyon/kurulum
+  yok). 65 test: para/KDV hesabı, fiyat kademeleri ve opsiyon/kurulum
   ücretleri, sipariş durum geçişleri, onay/fatura kuralları, açılış sayfaları,
   bot tuzağı, görsel boyut okuma, rapor hesapları (dönem, Türkiye saati, dağılımlar, teslim/onay süreleri, CSV), sözleşme belgesi ve arşiv anahtarı. `src/lib/rate-limit.db.test.ts` gerçek
   veritabanı ister; `DATABASE_URL` yoksa atlanır.
 - **Uçtan uca testler:** `pnpm test:e2e` (Playwright, `e2e/` klasörü). Ayrı bir
   test veritabanı ister (`E2E_DATABASE_URL`, adında "test" geçmeli; her
-  çalıştırmada sıfırlanır). 24 senaryo: sipariş → havale bildirimi → yönetici
+  çalıştırmada sıfırlanır). 28 senaryo: sipariş → havale bildirimi → yönetici
   onayı → baskı onay görseli → müşteri onayı → kargo → fatura yükleme; teklif → siparişe çevirme →
   davet e-postası → şifre belirleme → fatura bilgisi + sözleşme onayı; kayıt, bot
   tuzağı, verilerimi indir, hesabımı kapat; sepet hatırlatması (görev, dönüş,
   sipariş bağlantısı); yönetim paneli erişimi, raporlar ve CSV; kartla ödeme (red, başarı, tekrar
   gelen dönüş, sahte dönüş, tutar uyuşmazlığı); panel ayarları (KDV dahil,
-  teklif eşiği, kargo açıklaması, ekspres, onaysız üretim, kargo tarihi). E-postalar sahte
+  teklif eşiği, kargo açıklaması, ekspres, onaysız üretim, kargo tarihi); bilgi
+  sayfaları (menü, canlı bloklar, SSS, mobil menü, panelden düzenleme). E-postalar sahte
   SMTP'ye düşer, içerikleri (sözleşme eki dahil) testte kontrol edilir.
   GitHub Actions her push'ta tip kontrolü, lint, birim ve uçtan uca testleri
   çalıştırır (`.github/workflows/testler.yml`). Ayrıntı: README.md

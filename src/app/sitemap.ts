@@ -15,7 +15,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }),
     prisma.sitePage.findMany({
       where: { isActive: true },
-      select: { slug: true, updatedAt: true },
+      select: { slug: true, updatedAt: true, group: true },
     }),
     prisma.landingPage.findMany({
       where: { isActive: true },
@@ -42,8 +42,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...pages.map((page) => ({
       url: siteUrl(`/${page.slug}`),
       lastModified: page.updatedAt,
-      changeFrequency: "yearly" as const,
-      priority: 0.2,
+      // Yardım ve kurumsal sayfalar aranır; yasal metinler değil
+      changeFrequency: page.group === "LEGAL" ? ("yearly" as const) : ("monthly" as const),
+      priority: page.group === "LEGAL" ? 0.2 : 0.6,
     })),
   ];
 }

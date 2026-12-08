@@ -304,7 +304,10 @@ export function Configurator({
         <section className="panel px-5 py-4">
           <h2 className="font-semibold">Tasarımınız</h2>
           <p className="text-ink-muted mt-1 text-sm">
-            PDF, AI, EPS, PSD, PNG, JPG veya TIFF. Ölçüsü doğru olsun diye önce şablonu indirin.
+            PDF, AI, EPS, PSD, PNG, JPG veya TIFF. Ölçüsü doğru olsun diye önce şablonu indirin.{" "}
+            <Link href="/tasarim-rehberi" className="text-flame-600 underline underline-offset-2">
+              Tasarım rehberi
+            </Link>
           </p>
 
           {templates.length > 0 && (

@@ -787,12 +787,30 @@ model Faq {
 
 /// Yasal ve bilgilendirme sayfaları (mesafeli satış, KVKK, iade koşulları).
 /// İçerik panelden düzenlenir; metin avukattan gelince kopyalanır.
+/// Sitenin bilgi sayfalarının alt bilgideki grubu
+enum SitePageGroup {
+  CORPORATE // Kurumsal: hakkımızda, iletişim
+  HELP // Yardım: nasıl sipariş verilir, tasarım rehberi, kargo, SSS
+  LEGAL // Yasal metinler
+}
+
 model SitePage {
   id       String  @id @default(cuid())
   slug     String  @unique // "mesafeli-satis-sozlesmesi"
   title    String
+  /// Gövde: boş satır paragraf, "## " ara başlık, "- " madde, **kalın**,
+  /// [metin](/adres) bağlantı, ![açıklama](görsel adresi), [[blok]] canlı bölüm
+  /// (bkz. src/lib/page-blocks.ts)
   content  String  @db.Text
   isActive Boolean @default(true)
+
+  /// Arama sonucundaki açıklama ve sayfa başlığının altındaki giriş
+  description String?       @db.Text
+  group       SitePageGroup @default(LEGAL)
+  /// Alt bilgide ve menüde sıralama (küçük önce)
+  sortOrder   Int           @default(0)
+  /// Üst menüde görünsün mü
+  showInMenu  Boolean       @default(false)
 
   updatedAt DateTime @updatedAt
   createdAt DateTime @default(now())

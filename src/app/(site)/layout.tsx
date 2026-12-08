@@ -7,6 +7,7 @@ import { getCartCount } from "@/lib/cart";
 import { Brand, BRAND_NAME, OperatorLogo } from "@/components/brand";
 import { CookieNotice, CookiePreferencesButton } from "@/components/cookie-notice";
 import { Analytics } from "@/components/analytics";
+import { SiteMenu } from "@/components/site-menu";
 import { sanitizeIds } from "@/lib/analytics";
 import { OPERATOR_NAME, SITE_NAME, jsonLd, siteUrl } from "@/lib/site";
 
@@ -15,8 +16,8 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
     getCurrentUser(),
     prisma.sitePage.findMany({
       where: { isActive: true },
-      orderBy: { title: "asc" },
-      select: { slug: true, title: true },
+      orderBy: [{ sortOrder: "asc" }, { title: "asc" }],
+      select: { slug: true, title: true, group: true, showInMenu: true },
     }),
     loadSettings([
       "whatsapp_number",
@@ -42,6 +43,17 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
   const contactPhone = readText(settings, "contact_phone");
   const cartCount = user ? await getCartCount(user.id) : 0;
   const cookiePolicy = pages.find((page) => page.slug === "cerez-politikasi");
+  const menuLinks = [
+    { href: "/#urunler", label: "Ürünler" },
+    ...pages
+      .filter((page) => page.showInMenu)
+      .map((page) => ({ href: `/${page.slug}`, label: page.title })),
+  ];
+  const footerGroups = [
+    { title: "Kurumsal", pages: pages.filter((page) => page.group === "CORPORATE") },
+    { title: "Yardım", pages: pages.filter((page) => page.group === "HELP") },
+    { title: "Yasal", pages: pages.filter((page) => page.group === "LEGAL") },
+  ].filter((group) => group.pages.length > 0);
   const analyticsIds = sanitizeIds(
     readText(settings, "ga_measurement_id"),
     readText(settings, "google_ads_id"),
@@ -70,18 +82,32 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
         dangerouslySetInnerHTML={{ __html: jsonLd(organization) }}
       />
       <header className="border-line bg-paper/90 sticky top-0 z-30 border-b backdrop-blur">
-        <div className="shell flex h-20 items-center justify-between gap-4">
+        <div className="shell relative flex h-20 items-center justify-between gap-2 sm:gap-4">
           <Brand height={46} priority />
 
-          <nav className="flex items-center gap-2">
+          <SiteMenu
+            links={menuLinks}
+            mobileExtra={
+              user
+                ? user.role === "ADMIN"
+                  ? [{ href: "/yonetim", label: "Yönetim paneli" }]
+                  : []
+                : [{ href: "/kayit", label: "Kayıt ol" }]
+            }
+          />
+
+          <nav className="flex shrink-0 items-center gap-2" aria-label="Hesap">
             {user ? (
               <>
                 {user.role === "ADMIN" && (
-                  <Link href="/yonetim" className="btn btn-ghost px-3 py-2 text-sm">
+                  <Link
+                    href="/yonetim"
+                    className="btn btn-ghost hidden px-3 py-2 text-sm sm:inline-flex"
+                  >
                     Yönetim
                   </Link>
                 )}
-                <Link href="/sepet" className="btn btn-ghost px-3 py-2 text-sm">
+                <Link href="/sepet" className="btn btn-ghost px-3 py-2 text-sm whitespace-nowrap">
                   Sepet
                   {cartCount > 0 && (
                     <span className="bg-flame-500 spec ml-1 rounded-full px-1.5 py-0.5 text-[11px] text-white">
@@ -89,16 +115,19 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
                     </span>
                   )}
                 </Link>
-                <Link href="/hesabim" className="btn btn-ink px-3 py-2 text-sm">
+                <Link href="/hesabim" className="btn btn-ink px-3 py-2 text-sm whitespace-nowrap">
                   Hesabım
                 </Link>
               </>
             ) : (
               <>
-                <Link href="/giris" className="btn btn-ghost px-3 py-2 text-sm">
+                <Link href="/giris" className="btn btn-ghost px-3 py-2 text-sm whitespace-nowrap">
                   Giriş
                 </Link>
-                <Link href="/kayit" className="btn btn-primary px-3 py-2 text-sm">
+                <Link
+                  href="/kayit"
+                  className="btn btn-primary hidden px-3 py-2 text-sm whitespace-nowrap sm:inline-flex"
+                >
                   Kayıt ol
                 </Link>
               </>
@@ -157,11 +186,11 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
             </nav>
           )}
 
-          {pages.length > 0 && (
-            <nav className="text-sm">
-              <p className="text-ink-muted mb-2 text-xs tracking-wide uppercase">Bilgi</p>
+          {footerGroups.map((group) => (
+            <nav key={group.title} className="text-sm" aria-label={group.title}>
+              <p className="text-ink-muted mb-2 text-xs tracking-wide uppercase">{group.title}</p>
               <ul className="space-y-1.5">
-                {pages.map((page) => (
+                {group.pages.map((page) => (
                   <li key={page.slug}>
                     <Link href={`/${page.slug}`} className="text-ink-soft hover:underline">
                       {page.title}
@@ -170,7 +199,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
                 ))}
               </ul>
             </nav>
-          )}
+          ))}
         </div>
 
         <div className="shell mt-8">

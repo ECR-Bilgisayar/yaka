@@ -301,6 +301,46 @@ async function seedSitePages() {
   }
 }
 
+/// Kurumsal ve yardım sayfaları (Hakkımızda, Nasıl Sipariş Verilir, Tasarım
+/// Rehberi…) ve taslak SSS'ler — prisma/site-pages.json. Taslak açılır, panelde
+/// okunup yayına alınır. Var olan sayfaya / soruya dokunulmaz; yasal metinlerin
+/// alt bilgideki sırası ayarlanır.
+async function seedInfoPages() {
+  type Seed = {
+    pages: Array<{
+      slug: string;
+      title: string;
+      group: "CORPORATE" | "HELP" | "LEGAL";
+      sortOrder: number;
+      showInMenu: boolean;
+      description: string;
+      content: string;
+    }>;
+    legalOrder: Record<string, number>;
+    faqs: Array<{ category: string; question: string; answer: string }>;
+  };
+  const data = JSON.parse(
+    readFileSync(path.join(import.meta.dirname, "site-pages.json"), "utf8"),
+  ) as Seed;
+
+  for (const page of data.pages) {
+    await prisma.sitePage.upsert({
+      where: { slug: page.slug },
+      update: {},
+      create: { ...page, isActive: false },
+    });
+  }
+  for (const [slug, sortOrder] of Object.entries(data.legalOrder)) {
+    await prisma.sitePage.updateMany({ where: { slug }, data: { group: "LEGAL", sortOrder } });
+  }
+  for (const [index, faq] of data.faqs.entries()) {
+    const exists = await prisma.faq.count({ where: { question: faq.question } });
+    if (exists === 0) {
+      await prisma.faq.create({ data: { ...faq, isActive: false, sortOrder: (index + 1) * 10 } });
+    }
+  }
+}
+
 /// Açılış sayfaları taslak olarak açılır (prisma/landing-pages.json);
 /// metin okunup panelden yayına alınır. Var olan sayfaya dokunulmaz.
 async function seedLandingPages() {
@@ -425,6 +465,7 @@ async function main() {
   console.log("  ayarlar hazır");
 
   await seedSitePages();
+  await seedInfoPages();
   console.log("  yasal sayfa taslakları hazır");
 
   await seedLandingPages();
