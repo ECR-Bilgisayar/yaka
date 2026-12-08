@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { prisma } from "@/lib/prisma";
+import { RESERVED_SLUGS } from "@/lib/landing";
 import { requireAdmin } from "@/lib/auth";
 import { UploadKind } from "@/generated/prisma/enums";
 
@@ -67,6 +68,15 @@ const pageSchema = z.object({
   title: z.string().min(2, "Başlık girin."),
   content: z.string(),
   isActive: z.coerce.boolean(),
+  description: z
+    .string()
+    .trim()
+    .max(300, "Açıklama en fazla 300 karakter.")
+    .nullish()
+    .transform((value) => value || null),
+  group: z.enum(["CORPORATE", "HELP", "LEGAL"]).default("LEGAL"),
+  sortOrder: z.coerce.number().int().default(0),
+  showInMenu: z.coerce.boolean().default(false),
 });
 
 export async function saveSitePage(payload: unknown): Promise<ActionResult> {
@@ -85,11 +95,14 @@ export async function saveSitePage(payload: unknown): Promise<ActionResult> {
     return { ok: false, error: "İçeriği boş bir sayfa yayınlanamaz." };
   }
 
-  const clash = await prisma.sitePage.findUnique({
-    where: { slug: data.slug },
-    select: { id: true },
-  });
-  if (clash && clash.id !== id) {
+  if (RESERVED_SLUGS.includes(data.slug)) {
+    return { ok: false, error: "Bu adres sitenin kendi sayfalarından birine ait." };
+  }
+  const [clash, landing] = await Promise.all([
+    prisma.sitePage.findUnique({ where: { slug: data.slug }, select: { id: true } }),
+    prisma.landingPage.findUnique({ where: { slug: data.slug }, select: { id: true } }),
+  ]);
+  if ((clash && clash.id !== id) || landing) {
     return { ok: false, error: "Bu adres başka bir sayfada kullanılıyor." };
   }
 

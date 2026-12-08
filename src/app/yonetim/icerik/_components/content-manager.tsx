@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 
 import { Dialog } from "@/components/dialog";
 import { FileUpload } from "@/components/file-upload";
+import { PAGE_BLOCKS, PAGE_VARIABLES } from "@/lib/page-blocks";
 import {
   saveFaq,
   deleteFaq,
@@ -23,12 +24,24 @@ export type FaqRow = {
   sortOrder: number;
 };
 
+export type PageGroup = "CORPORATE" | "HELP" | "LEGAL";
+
 export type PageRow = {
   id: string;
   slug: string;
   title: string;
   content: string;
   isActive: boolean;
+  description: string | null;
+  group: PageGroup;
+  sortOrder: number;
+  showInMenu: boolean;
+};
+
+const GROUP_LABEL: Record<PageGroup, string> = {
+  CORPORATE: "Kurumsal",
+  HELP: "Yardım",
+  LEGAL: "Yasal",
 };
 
 export type FileRow = {
@@ -48,7 +61,7 @@ type Tab = "sss" | "sayfalar" | "dosyalar";
 
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: "sss", label: "Sık Sorulan Sorular" },
-  { id: "sayfalar", label: "Yasal Metinler" },
+  { id: "sayfalar", label: "Sayfalar" },
   { id: "dosyalar", label: "Şablon & Örnek Dosyalar" },
 ];
 
@@ -154,9 +167,7 @@ export function ContentManager({
           <button
             type="button"
             className="btn btn-ink"
-            onClick={() =>
-              setEditingFaq({ isActive: true, sortOrder: (faqs.length + 1) * 10 })
-            }
+            onClick={() => setEditingFaq({ isActive: true, sortOrder: (faqs.length + 1) * 10 })}
           >
             + Soru ekle
           </button>
@@ -172,7 +183,9 @@ export function ContentManager({
                   <h3 className="font-medium">{page.title}</h3>
                   <p className="text-ink-muted spec text-xs">/{page.slug}</p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="badge">{GROUP_LABEL[page.group]}</span>
+                  {page.showInMenu && <span className="badge">menüde</span>}
                   {page.content.trim().length === 0 ? (
                     <span className="badge">içerik yok</span>
                   ) : (
@@ -209,7 +222,15 @@ export function ContentManager({
           <button
             type="button"
             className="btn btn-ink"
-            onClick={() => setEditingPage({ isActive: false, content: "" })}
+            onClick={() =>
+              setEditingPage({
+                isActive: false,
+                content: "",
+                group: "HELP",
+                sortOrder: (pages.length + 1) * 10,
+                showInMenu: false,
+              })
+            }
           >
             + Sayfa ekle
           </button>
@@ -289,7 +310,10 @@ export function ContentManager({
       )}
 
       {editingFaq && (
-        <Dialog title={editingFaq.id ? "Soruyu düzenle" : "Yeni soru"} onClose={() => setEditingFaq(null)}>
+        <Dialog
+          title={editingFaq.id ? "Soruyu düzenle" : "Yeni soru"}
+          onClose={() => setEditingFaq(null)}
+        >
           <div className="space-y-3">
             <div>
               <label className="field-label">Soru</label>
@@ -344,7 +368,12 @@ export function ContentManager({
             <FormButtons
               pending={pending}
               onCancel={() => setEditingFaq(null)}
-              onSave={() => run(() => saveFaq(editingFaq), () => setEditingFaq(null))}
+              onSave={() =>
+                run(
+                  () => saveFaq(editingFaq),
+                  () => setEditingFaq(null),
+                )
+              }
             />
           </div>
         </Dialog>
@@ -353,7 +382,7 @@ export function ContentManager({
       {editingPage && (
         <Dialog
           wide
-          title={editingPage.id ? editingPage.title ?? "Sayfa" : "Yeni sayfa"}
+          title={editingPage.id ? (editingPage.title ?? "Sayfa") : "Yeni sayfa"}
           onClose={() => setEditingPage(null)}
         >
           <div className="space-y-3">
@@ -376,15 +405,108 @@ export function ContentManager({
                 />
               </div>
             </div>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div>
+                <label className="field-label">Alt bilgideki grup</label>
+                <select
+                  className="field"
+                  value={editingPage.group ?? "HELP"}
+                  onChange={(e) =>
+                    setEditingPage({ ...editingPage, group: e.target.value as PageGroup })
+                  }
+                >
+                  {Object.entries(GROUP_LABEL).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="field-label">Sıra</label>
+                <input
+                  type="number"
+                  className="field spec"
+                  value={editingPage.sortOrder ?? 0}
+                  onChange={(e) =>
+                    setEditingPage({ ...editingPage, sortOrder: Number(e.target.value) || 0 })
+                  }
+                />
+              </div>
+              <label className="text-ink-soft flex items-center gap-2 self-end pb-3 text-sm">
+                <input
+                  type="checkbox"
+                  className="accent-flame-500 size-4"
+                  checked={editingPage.showInMenu ?? false}
+                  onChange={(e) => setEditingPage({ ...editingPage, showInMenu: e.target.checked })}
+                />
+                Üst menüde göster
+              </label>
+            </div>
             <div>
-              <label className="field-label">İçerik</label>
+              <label className="field-label">Kısa açıklama (arama sonucu ve başlık altı)</label>
+              <textarea
+                rows={2}
+                className="field resize-y text-sm"
+                maxLength={300}
+                value={editingPage.description ?? ""}
+                onChange={(e) => setEditingPage({ ...editingPage, description: e.target.value })}
+              />
+            </div>
+            <div>
+              <div className="flex flex-wrap items-end justify-between gap-2">
+                <label className="field-label">İçerik</label>
+                <FileUpload
+                  kind="OTHER"
+                  accept=".png,.jpg,.jpeg,.webp"
+                  label="Görsel ekle"
+                  onUploaded={(file) =>
+                    setEditingPage((current) =>
+                      current
+                        ? {
+                            ...current,
+                            content: `${(current.content ?? "").trimEnd()}\n\n![${file.originalName.replace(/\.[^.]+$/, "")}](${file.url})\n`,
+                          }
+                        : current,
+                    )
+                  }
+                />
+              </div>
               <textarea
                 rows={16}
-                className="field resize-y font-mono text-sm"
+                className="field mt-1 resize-y font-mono text-sm"
                 value={editingPage.content ?? ""}
                 onChange={(e) => setEditingPage({ ...editingPage, content: e.target.value })}
                 placeholder="Metni buraya yapıştırın. Boş satır yeni paragraf yapar."
               />
+              <details className="text-ink-muted mt-2 text-xs">
+                <summary className="cursor-pointer">Yazım kılavuzu</summary>
+                <div className="mt-2 space-y-2 leading-relaxed">
+                  <p>
+                    Boş satır: yeni paragraf · <code>## Başlık</code> · <code>- madde</code> ·{" "}
+                    <code>**kalın**</code> · <code>[metin](/adres)</code> bağlantı ·{" "}
+                    <code>![açıklama](görsel adresi)</code> görsel (“Görsel ekle” kendisi yazar)
+                  </p>
+                  <p>
+                    Canlı bölümler — tek satıra yazılır, bilgiler panelden gelir:{" "}
+                    {Object.entries(PAGE_BLOCKS).map(([name, label], index) => (
+                      <span key={name}>
+                        {index > 0 && " · "}
+                        <code>[[{name}]]</code> {label}
+                      </span>
+                    ))}
+                  </p>
+                  <p>
+                    Cümle içinde ayardan gelen değer:{" "}
+                    {Object.entries(PAGE_VARIABLES).map(([name, label], index) => (
+                      <span key={name}>
+                        {index > 0 && " · "}
+                        <code>{`{{${name}}}`}</code> {label}
+                      </span>
+                    ))}
+                  </p>
+                </div>
+              </details>
             </div>
             <label className="text-ink-soft flex items-center gap-2 text-sm">
               <input
@@ -399,14 +521,22 @@ export function ContentManager({
             <FormButtons
               pending={pending}
               onCancel={() => setEditingPage(null)}
-              onSave={() => run(() => saveSitePage(editingPage), () => setEditingPage(null))}
+              onSave={() =>
+                run(
+                  () => saveSitePage(editingPage),
+                  () => setEditingPage(null),
+                )
+              }
             />
           </div>
         </Dialog>
       )}
 
       {editingFile && (
-        <Dialog title={editingFile.id ? "Dosyayı düzenle" : "Yeni dosya"} onClose={() => setEditingFile(null)}>
+        <Dialog
+          title={editingFile.id ? "Dosyayı düzenle" : "Yeni dosya"}
+          onClose={() => setEditingFile(null)}
+        >
           <div className="space-y-3">
             <div>
               <label className="field-label">Başlık</label>
@@ -517,7 +647,10 @@ export function ContentManager({
               pending={pending}
               onCancel={() => setEditingFile(null)}
               onSave={() =>
-                run(() => saveDownloadableFile(editingFile), () => setEditingFile(null))
+                run(
+                  () => saveDownloadableFile(editingFile),
+                  () => setEditingFile(null),
+                )
               }
             />
           </div>

@@ -6,7 +6,9 @@ export const metadata = { title: "İçerik" };
 export default async function ContentPage() {
   const [faqs, pages, files] = await Promise.all([
     prisma.faq.findMany({ orderBy: { sortOrder: "asc" } }),
-    prisma.sitePage.findMany({ orderBy: { title: "asc" } }),
+    prisma.sitePage.findMany({
+      orderBy: [{ group: "asc" }, { sortOrder: "asc" }, { title: "asc" }],
+    }),
     prisma.downloadableFile.findMany({ orderBy: { sortOrder: "asc" } }),
   ]);
 
@@ -15,8 +17,8 @@ export default async function ContentPage() {
       <header>
         <h1 className="text-2xl font-bold">İçerik</h1>
         <p className="text-ink-muted mt-1 max-w-2xl text-sm">
-          Sitede görünen sık sorulan sorular, yasal metinler ve müşterinin indireceği şablon
-          dosyaları. Boş bırakılan içerik sitede hiç gösterilmez.
+          Sitede görünen sık sorulan sorular, bilgi sayfaları (kurumsal, yardım, yasal) ve
+          müşterinin indireceği şablon dosyaları. Boş bırakılan içerik sitede hiç gösterilmez.
         </p>
       </header>
 
@@ -35,6 +37,10 @@ export default async function ContentPage() {
           title: page.title,
           content: page.content,
           isActive: page.isActive,
+          description: page.description,
+          group: page.group,
+          sortOrder: page.sortOrder,
+          showInMenu: page.showInMenu,
         }))}
         files={files.map((file) => ({
           id: file.id,

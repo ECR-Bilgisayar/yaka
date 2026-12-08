@@ -48,6 +48,12 @@ export default async function CartPage({
         <p className="eyebrow">Sepet</p>
       </div>
       <h1 className="display-lg mt-6">Siparişinizi gözden geçirin.</h1>
+      <p className="text-ink-soft mt-3 text-sm">
+        Sonraki adımlar: ödeme, baskı onayı, üretim ve kargo.{" "}
+        <Link href="/nasil-siparis-verilir" className="text-flame-600 underline underline-offset-2">
+          Nasıl sipariş verilir?
+        </Link>
+      </p>
 
       <div className="mt-10 grid gap-6 lg:grid-cols-[1fr_360px] lg:items-start">
         <div className="space-y-3">

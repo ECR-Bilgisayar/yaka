@@ -78,6 +78,9 @@ async function main() {
       "MADDE 1 — TARAFLAR\nSatıcı ve alıcı bilgileri yukarıdadır.\n\nMADDE 2 — KONU\nE2E sözleşme metni.",
     ],
   );
+  // Bilgi sayfaları ve SSS'ler seed'de taslak açılır; testte yayında olsun
+  await client.query(`UPDATE "SitePage" SET "isActive" = true WHERE "group" <> 'LEGAL'`);
+  await client.query(`UPDATE "Faq" SET "isActive" = true`);
   await setSetting("company_legal_name", "ECR Etkinlik Bilgisayar Ltd. Şti.");
   await setSetting("company_tax_office", "Kadıköy");
   await setSetting("company_tax_number", "1234567890");
