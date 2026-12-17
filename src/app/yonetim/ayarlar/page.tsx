@@ -48,7 +48,7 @@ const GROUPS: Array<{ title: string; hint?: string; keys: string[] }> = [
   },
   {
     title: "Bildirimler",
-    hint: "Yeni sipariş ve teklif talepleri bu adrese e-postayla bildirilir. E-posta gönderimi için sunucuda SMTP bilgileri tanımlı olmalı.",
+    hint: "Yeni sipariş ve teklif talepleri bu adrese e-postayla bildirilir; boş bırakılırsa info@etkinlikbilgisayar.com adresine gider. Birden fazla adres virgülle ayrılabilir. E-posta gönderimi için sunucuda SMTP bilgileri tanımlı olmalı.",
     keys: ["notification_email"],
   },
   {

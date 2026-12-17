@@ -1,7 +1,7 @@
 import nodemailer, { type Transporter } from "nodemailer";
 
 import { loadSettings, readText } from "@/lib/settings";
-import { SITE_NAME, siteUrl } from "@/lib/site";
+import { DEFAULT_NOTIFICATION_EMAIL, SITE_NAME, siteUrl } from "@/lib/site";
 
 /**
  * E-posta gönderimi (SMTP).
@@ -139,7 +139,9 @@ export async function sendMail(message: MailMessage): Promise<boolean> {
 /** Panelde girilen bildirim adres(ler)ine gönderir (Ayarlar › Bildirimler) */
 export async function sendAdminMail(message: Omit<MailMessage, "to">): Promise<boolean> {
   const settings = await loadSettings(["notification_email"]);
-  const configured = readText(settings, "notification_email") ?? process.env.MAIL_ADMIN_TO ?? "";
+  // Boş değerler de atlanır: hiçbiri girilmemişse bildirim varsayılan şirket adresine gider
+  const configured =
+    readText(settings, "notification_email") || process.env.MAIL_ADMIN_TO || DEFAULT_NOTIFICATION_EMAIL;
   const to = configured.split(/[,;\s]+/).filter((address) => address.includes("@"));
   if (to.length === 0) {
     console.info(`[mail] bildirim adresi yok, gönderilmedi: ${message.subject}`);
