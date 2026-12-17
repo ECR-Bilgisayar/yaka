@@ -10,7 +10,7 @@ import { Analytics } from "@/components/analytics";
 import { SiteMenu } from "@/components/site-menu";
 import { sanitizeIds } from "@/lib/analytics";
 import { logoutAction } from "@/app/(auth)/actions";
-import { OPERATOR_NAME, SITE_NAME, jsonLd, siteUrl } from "@/lib/site";
+import { OPERATOR_NAME, SITE_DOMAIN, SITE_NAME, jsonLd, siteUrl } from "@/lib/site";
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
   const [user, pages, settings, landings] = await Promise.all([
@@ -219,7 +219,9 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
               <CookiePreferencesButton className="mt-1 text-xs underline-offset-2 hover:underline" />
             </div>
             <div className="flex items-center gap-3 text-xs">
-              <span>bir {OPERATOR_NAME} kuruluşudur</span>
+              <span>
+                {SITE_DOMAIN} bir {OPERATOR_NAME} kuruluşudur
+              </span>
               <OperatorLogo height={24} />
             </div>
           </div>
