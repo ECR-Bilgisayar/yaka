@@ -10,6 +10,9 @@ export const SITE_NAME = "Logolu Yaka İpi";
 export const SITE_DOMAIN = "logoluyakaipi.com";
 export const OPERATOR_NAME = "ECR Etkinlik Bilgisayar";
 
+/** Panelde ve MAIL_ADMIN_TO'da bildirim adresi yoksa yeni sipariş/teklif bildirimleri buraya gider */
+export const DEFAULT_NOTIFICATION_EMAIL = "info@etkinlikbilgisayar.com";
+
 export const SITE_TAGLINE = "Kurumsal logolu yaka ipi ve kart baskısı";
 
 export const SITE_DESCRIPTION =
